@@ -259,6 +259,7 @@
               placeholder="搜索武将名，如 华佗 / 郭嘉 / 蔡文姬"
               clearable
             />
+            <div class="cand-scroll">
             <template v-for="(grp, gi) in candidateGroups" :key="'grp-' + gi">
               <div v-if="grp.title" class="cand-group">{{ grp.title }}</div>
               <div class="cand-list" :class="{ free: state.freeMode, old: gi > 0 }">
@@ -290,6 +291,7 @@
               </div>
               </div>
             </template>
+            </div>
             <div class="cand-actions">
               <el-button
                 type="primary" size="large"
@@ -5316,11 +5318,23 @@ function backToLobby() {
 /* 选将 */
 .choosing {
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 14px;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 12px 16px 16px;
+  overflow: hidden;
+}
+
+/* 候选列表单独滚动，确认按钮和“其他人选择状态”始终留在视口内 */
+.cand-scroll {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+  padding: 4px 6px 10px;
 }
 
 .choosing h2 {
@@ -5352,6 +5366,12 @@ function backToLobby() {
 .cand-group::after { content: ''; flex: 1; height: 1px; background: #eee4d2; }
 
 .cand-list.old .cand { background: #fbf9f4; border-color: #e5ddcc; }
+/* 上一批候选被点选时，必须和当前批一样明显（否则会被上面的灰底规则覆盖） */
+.cand-list.old .cand.active {
+  border-color: #b71c1c;
+  background: #fffafa;
+  box-shadow: 0 0 0 3px rgba(183, 28, 28, 0.16), 0 6px 18px rgba(183, 28, 28, 0.18);
+}
 
 .cand {
   width: auto;
@@ -5368,8 +5388,10 @@ function backToLobby() {
 .cand.active {
   border-color: #b71c1c;
   background: #fffafa;
-  box-shadow: 0 4px 14px rgba(183, 28, 28, 0.16);
+  box-shadow: 0 0 0 3px rgba(183, 28, 28, 0.16), 0 6px 18px rgba(183, 28, 28, 0.18);
 }
+
+.cand.active .cand-name { color: #b71c1c; }
 
 .cand.locked { cursor: default; opacity: 0.78; }
 .cand.locked:hover { transform: none; }
@@ -5385,7 +5407,20 @@ function backToLobby() {
 .cand-desc { margin-top: 3px; font-size: 12px; color: #555; line-height: 1.55; }
 .cand-foot { margin-top: 10px; padding-top: 8px; border-top: 1px dashed #e2c9c9; }
 
-.cand-actions { min-height: 40px; display: flex; align-items: center; }
+.cand-actions {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+
+.cand-actions .hint {
+  flex: 1 0 100%;
+  text-align: center;
+}
 
 .choosing-others { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 
