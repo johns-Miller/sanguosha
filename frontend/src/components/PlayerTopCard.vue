@@ -120,8 +120,8 @@
     </div>
 
     <div class="pc-row pc-foot">
-      <span v-if="player.distance > 0" class="pc-dist" :class="{ out: !player.inAttackRange }">
-        距离 {{ player.distance }}<template v-if="!player.inAttackRange"> · 打不到</template>
+      <span v-if="player.distance > 0" class="pc-dist" :class="{ out: !player.inAttackRange && !rangeFree }">
+        距离 {{ player.distance }}<template v-if="!player.inAttackRange && !rangeFree"> · 打不到</template>
       </span>
       <span v-else class="pc-dist muted">距离 —</span>
       <span class="pc-kd">{{ player.damageDealt }}伤 / {{ player.kills }}杀</span>
@@ -141,6 +141,8 @@ const props = defineProps({
   player: { type: Object, required: true },
   selectable: Boolean,
   selected: Boolean,
+  /** 当前选中的牌不受距离限制（如【决斗】）：不再显示「打不到」 */
+  rangeFree: Boolean,
   /** 能否对这名玩家使用互动道具（非自己、存活、对局中、非观战） */
   canInteract: Boolean
 })

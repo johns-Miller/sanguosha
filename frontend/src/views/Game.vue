@@ -125,6 +125,7 @@
         :selectable="seatSelectable(p)"
         :selected="selectedTargets.includes(p.seat) || skillTargets.includes(p.seat) || endSkillTargets.includes(p.seat)"
         :can-interact="canInteractWith(p)"
+        :range-free="selectedCard?.type === 'JUEDOU' || (skillMode && mySkill === 'LIJIAN')"
         @select="onSeatSelect"
         @gift="onGift"
       />
@@ -3246,16 +3247,17 @@ function seatBlock(p) {
     }
     return ''
   }
-  const shaLike = SHA_TYPES.includes(t) || t === 'JUEDOU'
+  const shaLike = SHA_TYPES.includes(t)
+  const duel = t === 'JUEDOU'
   const wushenHeartSha = SHA_TYPES.includes(t) && selectedCard.value?.suit === '♥'
     && mySkill.value === 'WUSHEN'
   if (shaLike) {
     if (!wushenHeartSha && !p.inAttackRange) {
       return `与【${p.name}】距离 ${p.distance}，超出当前武器的攻击范围`
     }
-    if (p.skill === 'KONGCHENG' && (p.handCount || 0) === 0) {
-      return `【${p.name}】空城：没有手牌，不能被【杀】/【决斗】指定`
-    }
+  }
+  if ((shaLike || duel) && p.skill === 'KONGCHENG' && (p.handCount || 0) === 0) {
+    return `【${p.name}】空城：没有手牌，不能被【杀】/【决斗】指定`
   }
   const qianxun = p.skill === 'QIANXUN'
     || (p.skills || []).some((sk) => sk.name === 'QIANXUN')

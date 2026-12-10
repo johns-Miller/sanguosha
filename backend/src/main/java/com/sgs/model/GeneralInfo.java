@@ -84,6 +84,7 @@ public final class GeneralInfo {
 
         // 标准包：这些武将是 3 点体力，其余武将 4 点
         HP.put("诸葛亮", 3);
+        HP.put("司马懿", 3);
         HP.put("黄月英", 3);
         HP.put("大乔", 3);
         HP.put("小乔", 3);
