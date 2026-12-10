@@ -1,0 +1,168 @@
+package com.sgs.model;
+
+import lombok.Data;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 等待某位玩家做出响应（出闪 / 出桃 / 弃牌）。
+ * 同一时刻最多只有一个 pending。
+ */
+@Data
+public class Pending {
+    public enum Type {
+        /** 被杀指定，需要出闪 */
+        SHAN,
+        /** 南蛮入侵：需要出杀 */
+        SHA_RESP,
+        /** 万箭齐发：需要出闪 */
+        SHAN_RESP,
+        /** 决斗：需要出杀 */
+        JUEDOU,
+        /** 濒死求桃 */
+        TAO,
+        /** 弃牌阶段超出手牌上限 */
+        DISCARD,
+        /** 询问是否使用无懈可击 */
+        NULLIFY,
+        /** 青龙偃月刀：杀被闪避后是否追加一张杀 */
+        LONGDAO,
+        /** 贯石斧：杀被闪避后是否弃两张牌强制命中 */
+        GUANSHI,
+        /** 顺手牵羊 / 过河拆桥：由使用者挑选目标的一张牌 */
+        PICK_CARD,
+        /** 五谷丰登：从亮出的牌里选 1 张（使用者先选，其余按座位顺序） */
+        WUGU_PICK,
+        /** 火攻：目标展示一张手牌 */
+        HUOGONG_SHOW,
+        /** 火攻：使用者可弃一张同花色手牌造成 1 点火焰伤害 */
+        HUOGONG_DISCARD,
+        /** 借刀杀人：持刀者需对指定角色出【杀】，否则把武器交给使用者 */
+        JIEDA,
+        /** 神·诸葛亮【七星】：起始 11 张牌选择 4 张作为手牌 */
+        QIXING_INIT,
+        /** 神·诸葛亮【七星】：摸牌阶段结束时用手牌替换【星】 */
+        QIXING_REPLACE,
+        /** 许褚【裸衣】：摸牌阶段询问是否少摸一张牌换取本回合杀 / 决斗伤害 +1 */
+        LUOYI,
+        /** 神·吕蒙【涉猎】：从亮出的 5 张牌中每种花色至多选 1 张 */
+        SHELIE,
+        /** 神·吕蒙【攻心】：观看目标手牌并选择一张红桃牌处置 */
+        GONGXIN,
+        /** 郭嘉【遗计】：观看牌堆顶两张，逐张交给角色 */
+        YIJI,
+        /** 祝融【烈刃】：是否与刚被【杀】伤害的目标拼点并选择自己的拼点牌 */
+        LIEREN,
+        /** 祝融【烈刃】：被拼点的一方选择自己的拼点牌 */
+        LIEREN_RESP,
+        /** 张辽【突袭】：摸牌阶段开始时选择 1-2 名角色，放弃摸牌改为各拿一张手牌 */
+        TUXI,
+        /** 夏侯惇【刚烈】：受到伤害后询问是否进行判定 */
+        GANGLIE,
+        /** 夏侯惇【刚烈】：判定不为红桃后，伤害来源选择弃两张手牌或受到 1 点伤害 */
+        GANGLIE_CHOICE,
+        /** 陆逊【连营】：失去最后的手牌后询问是否摸一张牌 */
+        LIANYING,
+        /** 周瑜【反间】：目标选择一种花色 */
+        FANJIAN_SUIT,
+        /** 张角【鬼道】：判定牌生效前，张角可打出黑色牌替换 */
+        GUIDAO,
+        /** 张角【雷击】：使用 / 打出【闪】后选择一名其他角色进行判定 */
+        LEIJI,
+        /** 诸葛亮【观星】：准备阶段观看牌堆顶 X 张牌并调整顺序 */
+        GUANXING,
+        /** 大乔【流离】：成为【杀】目标时弃一张牌并把【杀】转移给攻击范围内的其他角色 */
+        LIULI,
+        /** 小乔【天香】：受到伤害时询问是否弃一张红桃手牌把这次伤害转移给一名其他角色 */
+        TIANXIANG,
+        /** 小乔【天香】：已选定目标，询问二选一（选项一 / 选项二） */
+        TIANXIANG_CHOICE,
+        /** 神·华佗【滤心】：交出牌后选择令目标摸牌还是随机弃牌 */
+        LVXIN_CHOICE,
+        /** 华雄【耀武】：红色【杀】造成伤害后，伤害来源选择回复体力或摸牌 */
+        YAOWU,
+        /** 开局换牌：是否将全部初始手牌换成等量随机新牌 */
+        MULLIGAN,
+        /** 武·陆逊【雄幕】：轮开始时询问是否发动 */
+        XIONGMU_START,
+        /** 武·陆逊【雄幕】：选择任意张手牌随机置入牌堆 */
+        XIONGMU_PUT,
+        /** 神·姜维【九伐】：凑满九个牌名后询问是否亮牌 */
+        JIUFA_START,
+        /** 神·姜维【九伐】：从亮出的牌里选择点数重复的牌 */
+        JIUFA_PICK,
+        /** 夏侯渊【神速】：回合开始选择至多三项 */
+        SHENSU,
+        /** 夏侯渊【神速】：为一张虚拟【杀】选择目标 */
+        SHENSU_TARGET,
+        /** 曹仁【据守】：结束阶段是否翻面并摸四张牌 */
+        JUSHOU,
+        /** 曹仁【据守】：摸牌后选择弃一张非装备牌 / 使用一张装备牌 */
+        JUSHOU_CHOICE,
+        /** 曹仁【解围】：从背面翻至正面时，弃一张牌并移动场上的一张牌 */
+        JIEWEI,
+        /** 界·徐盛【破军】：选择目标至多 X 张牌扣置于其武将牌旁 */
+        POJUN,
+        /** 妖·周泰【断脉】：选择一名角色，令其下回合不能成为【桃】/【桃园结义】的目标 */
+        DUANMAI,
+        /** 周泰【奋激】：是否失去 1 点体力令手牌被弃置 / 获得的角色摸两张牌 */
+        FENJI,
+        /** 张绣【从谏】：是否交给另一名目标一张牌 */
+        CONGJIAN,
+        /** 界·魏延【狂骨】：回复 1 点体力或摸一张牌 */
+        KUANGGU
+    }
+
+    /** 询问窗口序号：每新开一次询问自增一次，前端用它区分「同类型同座位」的两次询问 */
+    private static final java.util.concurrent.atomic.AtomicLong SEQ =
+            new java.util.concurrent.atomic.AtomicLong();
+
+    /** 本次询问的唯一编号（同一个 pending 被问多次，编号不同） */
+    private long uid = SEQ.incrementAndGet();
+
+    private Type type;
+    /** 需要响应的玩家座位 */
+    private int seat;
+    /** 发起方座位（伤害来源），-1 表示无来源 */
+    private int sourceSeat = -1;
+    private String prompt;
+    /** 触发这次响应的牌 */
+    private Card sourceCard;
+    /** 造成伤害的牌（火攻等 sourceCard 被占用时单独记录，供奸雄结算） */
+    private Card causeCard;
+    /** 濒死还需要几个桃 / 弃牌阶段需要弃几张 */
+    private int need;
+    /** 七星替换：最少 / 最多可替换的张数（0 表示按 need 精确匹配） */
+    private int minNeed;
+    private int maxNeed;
+    /** 七星替换：武将牌旁的【星】牌 id */
+    private List<Integer> starOptions = new ArrayList<>();
+    /** 仅向响应者展示的牌（涉猎的牌堆顶 5 张、攻心看到的目标手牌） */
+    private List<Card> revealedCards = new ArrayList<>();
+    /** 攻心查看的目标座位，也用于濒死求桃时记录濒死玩家 */
+    private int targetSeat = -1;
+    /** 濒死求桃的询问队列（座位顺序） */
+    private List<Integer> queue = new ArrayList<>();
+    private int queueIndex = 0;
+    /** 当前可出的牌 id（前端高亮） */
+    private List<Integer> options = new ArrayList<>();
+
+    /** 判定类询问的原因（如「雷击」「闪电」），供电脑决策使用 */
+    private String judgeReason;
+    /** 这次【杀】的实际牌型：普通杀 / 火杀 / 雷杀（转化杀按转化后的算） */
+    /** 可选座位（流离等需要选人的询问） */
+    private List<Integer> seatOptions = new ArrayList<>();
+
+    private CardType shaType;
+    /** 这次【杀】的伤害加成（酒 / 烈弓） */
+    private int shaBonus = 0;
+
+    /**
+     * 【无双】：每次响应需要连续打出的张数（1 = 普通）。
+     * 杀需要连续 2 张【闪】，决斗双方每次响应需要连续 2 张【杀】。
+     */
+    private int respEach = 1;
+    /** 【无双】：本次响应还需再打出几张（每打出一张 -1，打满 respEach 才算响应成功） */
+    private int respLeft = 1;
+}

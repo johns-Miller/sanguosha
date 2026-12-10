@@ -1,0 +1,407 @@
+package com.sgs.dto;
+
+import lombok.Data;
+
+import java.util.List;
+
+public class Requests {
+
+    @Data
+    public static class Create {
+        private String playerId;
+        private String nickname;
+        /** 人机对战：创建房间时直接补几名电脑玩家（0 表示普通多人房间） */
+        private Integer robots;
+        /** 自由模式：全部武将可选（含稀有武将），用于测试武将 */
+        private Boolean freeMode;
+        /** 对局模式：DRAGON_TIGER = 龙虎斗 2v2（固定 4 人）；null / 其它值 = 身份局 */
+        private String mode;
+        /** 武将池：CLASSIC 经典（默认）/ STANDARD 标准（无稀有）/ GODS 诸神之战（只有稀有） */
+        private String generalPool;
+    }
+
+    @Data
+    public static class Chat {
+        private String playerId;
+        /** 观战者发言时的显示名（玩家可省略，用座位昵称） */
+        private String nickname;
+        private String text;
+    }
+
+    @Data
+    public static class Choose {
+        private String playerId;
+        /** 候选武将之一 */
+        private String general;
+    }
+
+    @Data
+    public static class Join {
+        private String playerId;
+        private String nickname;
+    }
+
+    @Data
+    public static class PlayerOnly {
+        private String playerId;
+    }
+
+    /** 祝融【烈刃】：拼点选牌；cardId=null 表示放弃 */
+    @Data
+    public static class Lieren {
+        private String playerId;
+        private Integer cardId;
+    }
+
+    /** 张辽【突袭】：要获得手牌的角色座位（空表示放弃突袭、正常摸牌） */
+    @Data
+    public static class Tuxi {
+        private String playerId;
+        private List<Integer> targetSeats;
+    }
+
+    /** 陆逊【连营】：是否失去最后一张手牌后摸一张 */
+    @Data
+    public static class Lianying {
+        private String playerId;
+        private Boolean active;
+    }
+
+    /** 周瑜【反间】：目标选择的花色（SPADE / HEART / CLUB / DIAMOND） */
+    @Data
+    public static class FanjianSuit {
+        private String playerId;
+        private String suit;
+    }
+
+    /** 张角【鬼道】：打出一张黑色牌替换判定牌；cardId=null 表示放弃 */
+    @Data
+    public static class Guidao {
+        private String playerId;
+        private Integer cardId;
+    }
+
+    /** 诸葛亮【观星】：topOrder 放回牌堆顶（按顺序），bottomOrder 依次置于牌堆底 */
+    @Data
+    public static class Guanxing {
+        private String playerId;
+        private List<Integer> topOrder;
+        private List<Integer> bottomOrder;
+    }
+
+    /** 大乔【流离】：cardId=null 表示放弃；否则弃该牌并把【杀】转给 targetSeat */
+    @Data
+    public static class Liuli {
+        private String playerId;
+        private Integer cardId;
+        private Integer targetSeat;
+    }
+
+    /** 小乔【天香】第一步：cardId=null 表示放弃；否则弃该红桃牌并转移给 targetSeat */
+    @Data
+    public static class Tianxiang {
+        private String playerId;
+        private Integer cardId;
+        private Integer targetSeat;
+    }
+
+    /** 小乔【天香】第二步：option=1 选项一（受 1 点伤害后摸牌），option=2 选项二（失去 1 点体力后拿牌） */
+    @Data
+    public static class TianxiangChoice {
+        private String playerId;
+        private Integer option;
+    }
+
+    /** 张角【雷击】：判定目标座位；targetSeat=null 表示放弃 */
+    @Data
+    public static class Leiji {
+        private String playerId;
+        private Integer targetSeat;
+    }
+
+    /** 张角【黄天】：群势力角色交给张角的【闪】或【闪电】 */
+    @Data
+    public static class Huangtian {
+        private String playerId;
+        private Integer cardId;
+    }
+
+    /** 夏侯惇【刚烈】：是否进行判定 */
+    @Data
+    public static class Ganglie {
+        private String playerId;
+        private Boolean active;
+    }
+
+    /** 夏侯惇【刚烈】：伤害来源选择 1=弃置两张手牌 / 2=受到 1 点伤害 */
+    @Data
+    public static class GanglieChoice {
+        private String playerId;
+        private Integer choice;
+    }
+
+    /** 神·华佗【滤心】：1=令目标摸 X 张牌，2=令目标随机弃置 X 张手牌 */
+    @Data
+    public static class LvxinChoice {
+        private String playerId;
+        private Integer option;
+    }
+
+    /** 华雄【耀武】：1=回复 1 点体力，2=摸 1 张牌 */
+    @Data
+    public static class Yaowu {
+        private String playerId;
+        private Integer option;
+    }
+
+    /** 许褚【裸衣】：是否发动（发动则少摸一张牌，本回合杀 / 决斗伤害 +1） */
+    @Data
+    public static class Luoyi {
+        private String playerId;
+        private Boolean active;
+    }
+
+    /** 开局换牌：active=true 换掉全部初始手牌，false 保留 */
+    @Data
+    public static class Mulligan {
+        private String playerId;
+        private Boolean active;
+    }
+
+    /** 武·陆逊【雄幕】：是否发动 */
+    @Data
+    public static class XiongmStart {
+        private String playerId;
+        private Boolean active;
+    }
+
+    /** 武·陆逊【雄幕】：选择要随机置入牌堆的手牌（cardIds 为空表示跳过） */
+    @Data
+    public static class XiongmPut {
+        private String playerId;
+        private java.util.List<Integer> cardIds;
+    }
+
+    /** 神·姜维【九伐】：是否亮出牌堆顶九张牌 */
+    @Data
+    public static class JiufaStart {
+        private String playerId;
+        private Boolean active;
+    }
+
+    /** 神·姜维【九伐】：选择获得一张点数重复的牌（cardId 为空表示放弃剩余选牌） */
+    @Data
+    public static class JiufaPick {
+        private String playerId;
+        private Integer cardId;
+    }
+
+    /** 房主切换「自由模式」（仅等待开局阶段可用） */
+    @Data
+    public static class FreeMode {
+        private String playerId;
+        private Boolean freeMode;
+    }
+
+    /** 切换武将池模式：CLASSIC / STANDARD / GODS */
+    @Data
+    public static class GeneralPool {
+        private String playerId;
+        private String generalPool;
+    }
+
+    @Data
+    public static class Interact {
+        private String playerId;
+        private Integer targetSeat;
+        /** EGG / TOMATO */
+        private String item;
+    }
+
+    /** 顺手牵羊 / 过河拆桥：挑选目标的一张牌，cardId = -1 表示从手牌随机拿一张 */
+    @Data
+    public static class PickCard {
+        private String playerId;
+        private Integer cardId;
+    }
+
+    @Data
+    public static class Play {
+        private String playerId;
+        private Integer cardId;
+        /** 丈八蛇矛：第二张手牌，其余情况不传 */
+        private Integer extraCardId;
+        /** 朱雀羽扇：把普通【杀】当火【杀】使用 */
+        private Boolean asFire;
+        private List<Integer> targets;
+    }
+
+    @Data
+    public static class Respond {
+        private String playerId;
+        /** null 表示放弃 */
+        private Integer cardId;
+        /** 贯石斧弃两张牌时使用 */
+        private List<Integer> cardIds;
+        /** 朱雀羽扇：响应借刀杀人时把普通【杀】当火【杀】打出 */
+        private Boolean asFire;
+        private Boolean giveUp;
+    }
+
+    @Data
+    public static class Discard {
+        private String playerId;
+        private List<Integer> cardIds;
+    }
+
+    /** 【木牛流马】补粮：把一张手牌扣为粮；toSeat 有效时转移整张宝物及全部粮 */
+    @Data
+    public static class Liang {
+        private String playerId;
+        private Integer cardId;
+        /** 整宝转移目标座位；不传 / 负数表示粮留在自己的木牛流马下 */
+        private Integer toSeat;
+    }
+
+    /** 神·诸葛亮【七星】：起始选牌 / 摸牌阶段替换 */
+    @Data
+    public static class Qixing {
+        private String playerId;
+        /** 起始：选作手牌的 4 张；替换：要放入【星】的手牌 */
+        private List<Integer> cardIds;
+        /** 替换：要取回手牌的【星】牌 id，与 cardIds 等量 */
+        private List<Integer> starIds;
+    }
+
+    /** 神·吕蒙【涉猎】：选择要获得的花色代表牌；cardIds 为空表示不发动 */
+    @Data
+    public static class Shelie {
+        private String playerId;
+        private List<Integer> cardIds;
+    }
+
+    /** 神·吕蒙【攻心】：choice = DISCARD / TOP，null / GIVE_UP 表示放弃 */
+    @Data
+    public static class Gongxin {
+        private String playerId;
+        private Integer cardId;
+        private String choice;
+    }
+
+    /** 郭嘉【遗计】：把亮出的一张牌交给 targetSeat；cardId / targetSeat 为空表示放弃剩余牌 */
+    @Data
+    public static class Yiji {
+        private String playerId;
+        private Integer cardId;
+        private Integer targetSeat;
+    }
+
+    /** 重铸【铁索连环】 */
+    @Data
+    public static class Recast {
+        private String playerId;
+        private Integer cardId;
+    }
+
+    /** 夏侯渊【神速】：choices 为 1/2/3 的子集；选 2 时 equipCardId 为要弃置的装备牌 */
+    @Data
+    public static class Shensu {
+        private String playerId;
+        private List<Integer> choices;
+        private Integer equipCardId;
+    }
+
+    /** 夏侯渊【神速】：为一张虚拟【杀】选择目标 */
+    @Data
+    public static class ShensuTarget {
+        private String playerId;
+        private Integer targetSeat;
+    }
+
+    /** 曹仁【据守】：是否翻面并摸四张牌 */
+    @Data
+    public static class Jushou {
+        private String playerId;
+        private Boolean active;
+    }
+
+    /** 曹仁【据守】：option=1 弃一张非装备牌，option=2 使用一张装备牌 */
+    @Data
+    public static class JushouChoice {
+        private String playerId;
+        private Integer option;
+        private Integer cardId;
+    }
+
+    /** 曹仁【解围】：cardId 为空表示放弃；否则弃一张牌并把 moveCardId 移到 targetSeat */
+    @Data
+    public static class Jiewei {
+        private String playerId;
+        private Integer cardId;
+        private Integer moveCardId;
+        private Integer targetSeat;
+    }
+
+    /** 界·徐盛【破军】：cardIds 为空表示不发动 */
+    @Data
+    public static class Pojun {
+        private String playerId;
+        private List<Integer> cardIds;
+    }
+
+    /** 妖·周泰【断脉】：targetSeat=null 表示不发动 */
+    @Data
+    public static class Duanmai {
+        private String playerId;
+        private Integer targetSeat;
+    }
+
+    /** 周泰【奋激】：是否失去 1 点体力令其摸两张牌 */
+    @Data
+    public static class Fenji {
+        private String playerId;
+        private Boolean active;
+    }
+
+    @Data
+    public static class Unchoose {
+        private String playerId;
+    }
+
+    @Data
+    public static class Congjian {
+        private String playerId;
+        private Integer cardId;
+        private Integer targetSeat;
+    }
+
+    @Data
+    public static class Kuanggu {
+        private String playerId;
+        private Integer option;
+    }
+
+    /** 发起 / 撤回投降投票 */
+    @Data
+    public static class Surrender {
+        private String playerId;
+    }
+
+    /** 投降表决：agree=true 同意投降 */
+    @Data
+    public static class SurrenderVote {
+        private String playerId;
+        private Boolean agree;
+    }
+
+    @Data
+    public static class UseSkill {
+        private String playerId;
+        /** 技能枚举名，如 RENDE / ZHIENG / LIJIAN / WUSHENG / GUOSE */
+        private String skill;
+        private List<Integer> cardIds;
+        private List<Integer> targets;
+        /** 带数值的主动技参数（界·魏延【奇谋】的 X） */
+        private Integer amount;
+    }
+}

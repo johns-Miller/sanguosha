@@ -1,0 +1,25 @@
+server:
+  port: 8080
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  application:
+    name: sanguosha
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+
+# 游戏参数
+game:
+  # 允许 2-8 人；5 人为标准身份局
+  min-players: 2
+  max-players: 5
+  # 房间空闲多久自动清理（分钟）
+  room-idle-minutes: 120
+
+logging:
+  level:
+    com.sgs: info
