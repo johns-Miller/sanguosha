@@ -164,8 +164,13 @@ final class CombatEngine {
             }
         }
 
-        // 受到伤害后的技能：奸雄 / 反馈 / 刚烈
-        afterDamageSkills(g, target, source, cause);
+        // 受到伤害后的技能：奸雄 / 反馈 / 刚烈 / 节命（节命按每 1 点伤害分别触发）
+        afterDamageSkills(g, target, source, cause, amount);
+
+        // 董卓【暴虐】：其他群势力角色造成伤害后，排队询问是否判定
+        if (source != null && source != target && amount > 0) {
+            RebelSkills.maybeQueueBaonue(g, source, target);
+        }
 
         // 郭嘉【遗计】：每受到 1 点伤害后，观看牌堆顶两张并分配给角色（多点伤害分多轮）
         if (target.hasSkill(Skill.YIJI)) yijiTrigger(g, target, amount);
@@ -191,13 +196,19 @@ final class CombatEngine {
     }
 
     /** 受到伤害后的自动技能：奸雄（拿伤害牌）、反馈（拿来源一张牌）、刚烈（排队待询问） */
-    static void afterDamageSkills(Game g, Player target, Player source, Card cause) {
+    static void afterDamageSkills(Game g, Player target, Player source, Card cause, int amount) {
         if (target == null || !target.isAlive()) return;
         if (target.hasSkill(Skill.JIANXIONG)) jianxiong(g, target, cause);
         if (target.hasSkill(Skill.FANKUI)) fankui(g, target, source);
         // 夏侯惇【刚烈】：先排队，等这次伤害链（含濒死）结算完再询问是否判定
         if (target.hasSkill(Skill.GANGLIE) && source != null && source != target) {
             target.getGanglieQueue().add(source.getSeat());
+        }
+        // 荀彧【节命】：每受到 1 点伤害后排队询问（等这次伤害链结算完再问）
+        if (target.hasSkill(Skill.JIEMING)) {
+            for (int i = 0; i < Math.max(0, amount); i++) {
+                FourGeneralsSkills.queueJieming(g, target);
+            }
         }
         if (target.hasSkill(Skill.WUHUN) && source != null && source != target
                 && source.isAlive()) {
@@ -509,7 +520,7 @@ final class CombatEngine {
         for (Player d : dying) {
             if (d == null || !d.isAlive() || d.getHp() > 0) continue;
             Pending now = g.getPending();
-            if (now != null && now.getType() == Pending.Type.TAO) {
+            if (isDyingPending(now)) {
                 g.getDyingQueue().add(d.getSeat());
             } else {
                 enterDying(g, d, source);
@@ -529,11 +540,33 @@ final class CombatEngine {
             if (p == null || !p.isAlive() || p.getHp() > 0) continue;
             enterDying(g, p, null);
             Pending now = g.getPending();
-            if (now != null && now.getType() == Pending.Type.TAO) return;
+            if (isDyingPending(now)) return;
         }
     }
 
+    /** 当前是否正在处理某个角色的濒死（求桃，或庞统【涅槃】询问） */
+    static boolean isDyingPending(Pending pd) {
+        return pd != null && (pd.getType() == Pending.Type.TAO
+                || pd.getType() == Pending.Type.NIEYU);
+    }
+
     static void enterDying(Game g, Player p, Player killer) {
+        // 庞统【涅槃】：限定技，濒死时先询问是否发动
+        if (p.hasSkill(Skill.NIEYU) && !p.isNieyuUsed()) {
+            Pending pd = new Pending();
+            pd.setType(Pending.Type.NIEYU);
+            pd.setSeat(p.getSeat());
+            pd.setSourceSeat(killer == null ? -1 : killer.getSeat());
+            pd.setPrompt("【涅槃】：是否弃置区域里的所有牌，复原武将牌，摸三张牌并回复至 3 点体力？");
+            g.setPending(pd);
+            g.log("【涅槃】询问【" + p.getName() + "】是否发动限定技");
+            g.touch();
+            return;
+        }
+        enterDyingNormal(g, p, killer);
+    }
+
+    static void enterDyingNormal(Game g, Player p, Player killer) {
         // 周泰【不屈】：濒死时先亮出牌堆顶一张牌作为【创】
         if (p.hasSkill(Skill.BUQU)) {
             Card reveal = drawOne(g);
@@ -666,7 +699,10 @@ final class CombatEngine {
             g.log("【" + dying.getName() + "】被救回，体力恢复到 " + dying.getHp());
             g.setPending(null);
             continueDyingQueue(g);
-            if (g.getPending() == null) SkillEngine.resumeOrClear(g);
+            if (g.getPending() == null) {
+                SkillEngine.resumeOrClear(g);
+                if (g.getPending() == null) GameEngine.resumeBengkui(g);
+            }
             return;
         }
 
@@ -681,6 +717,7 @@ final class CombatEngine {
     static void killPlayer(Game g, Player dead, Player killer) {
         dead.setAlive(false);
         dead.setHp(0);
+        if (g.getBengkuiResumeSeat() == dead.getSeat()) g.setBengkuiResumeSeat(-1);
         String roleCn = dead.getRole() == null ? "?" : dead.getRole().getCn();
         g.log("💀 【" + dead.getName() + "】（" + roleCn + "）阵亡");
 

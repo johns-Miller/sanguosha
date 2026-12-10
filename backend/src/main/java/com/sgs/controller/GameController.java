@@ -496,6 +496,103 @@ public class GameController {
         return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
     }
 
+    /** 于吉【蛊惑】：扣置手牌、声明牌名并指定质疑者 */
+    @PostMapping("/rooms/{roomId}/guhuo")
+    public ApiResult<GameStateVO> guhuo(@PathVariable String roomId,
+                                        @RequestBody Requests.Guhuo req) {
+        roomService.guhuo(roomId, req.getPlayerId(), req.getCardId(),
+                req.getDeclaredType(), req.getQuestionSeat(), req.getTargets());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 于吉【蛊惑】：质疑者选择是否质疑 */
+    @PostMapping("/rooms/{roomId}/guhuo-ask")
+    public ApiResult<GameStateVO> guhuoAsk(@PathVariable String roomId,
+                                           @RequestBody Requests.GuhuoAsk req) {
+        roomService.guhuoAsk(roomId, req.getPlayerId(), Boolean.TRUE.equals(req.getDoubt()));
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 荀彧【驱虎】：发起拼点 */
+    @PostMapping("/rooms/{roomId}/quhu")
+    public ApiResult<GameStateVO> quhu(@PathVariable String roomId,
+                                       @RequestBody Requests.Quhu req) {
+        roomService.quhu(roomId, req.getPlayerId(), req.getCardId(), req.getTargetSeat());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 荀彧【驱虎】：被拼点角色选牌 */
+    @PostMapping("/rooms/{roomId}/quhu-resp")
+    public ApiResult<GameStateVO> quhuResp(@PathVariable String roomId,
+                                           @RequestBody Requests.QuhuResp req) {
+        roomService.quhuResp(roomId, req.getPlayerId(), req.getCardId());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 荀彧【驱虎】：拼点赢后选择伤害目标 */
+    @PostMapping("/rooms/{roomId}/quhu-damage")
+    public ApiResult<GameStateVO> quhuDamage(@PathVariable String roomId,
+                                             @RequestBody Requests.QuhuDamage req) {
+        roomService.quhuDamage(roomId, req.getPlayerId(), req.getTargetSeat());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 荀彧【节命】：选择摸牌角色 */
+    @PostMapping("/rooms/{roomId}/jieming")
+    public ApiResult<GameStateVO> jieming(@PathVariable String roomId,
+                                          @RequestBody Requests.Jieming req) {
+        roomService.jieming(roomId, req.getPlayerId(), req.getTargetSeat());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 庞统【涅槃】：是否发动 */
+    @PostMapping("/rooms/{roomId}/nieyu")
+    public ApiResult<GameStateVO> nieyu(@PathVariable String roomId,
+                                        @RequestBody Requests.Nieyu req) {
+        roomService.nieyu(roomId, req.getPlayerId(), Boolean.TRUE.equals(req.getUse()));
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 太史慈【天义】：发起拼点 */
+    @PostMapping("/rooms/{roomId}/tianyi")
+    public ApiResult<GameStateVO> tianyi(@PathVariable String roomId,
+                                         @RequestBody Requests.Tianyi req) {
+        roomService.tianyi(roomId, req.getPlayerId(), req.getCardId(), req.getTargetSeat());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 太史慈【天义】：被拼点角色选牌 */
+    @PostMapping("/rooms/{roomId}/tianyi-resp")
+    public ApiResult<GameStateVO> tianyiResp(@PathVariable String roomId,
+                                             @RequestBody Requests.TianyiResp req) {
+        roomService.tianyiResp(roomId, req.getPlayerId(), req.getCardId());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 颜良文丑【双雄】：是否放弃摸牌并判定 */
+    @PostMapping("/rooms/{roomId}/shuangxiong")
+    public ApiResult<GameStateVO> shuangxiong(@PathVariable String roomId,
+                                              @RequestBody Requests.Shuangxiong req) {
+        roomService.shuangxiong(roomId, req.getPlayerId(), Boolean.TRUE.equals(req.getActive()));
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 董卓【崩坏】：失去体力或减体力上限 */
+    @PostMapping("/rooms/{roomId}/bengkui")
+    public ApiResult<GameStateVO> bengkui(@PathVariable String roomId,
+                                          @RequestBody Requests.Bengkui req) {
+        roomService.bengkui(roomId, req.getPlayerId(), req.getOption());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 董卓【暴虐】：是否进行判定 */
+    @PostMapping("/rooms/{roomId}/baonue")
+    public ApiResult<GameStateVO> baonue(@PathVariable String roomId,
+                                         @RequestBody Requests.Baonue req) {
+        roomService.baonue(roomId, req.getPlayerId(), Boolean.TRUE.equals(req.getActive()));
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
     /** 离开房间 */
     @PostMapping("/rooms/{roomId}/leave")
     public ApiResult<Void> leave(@PathVariable String roomId, @RequestBody Requests.PlayerOnly req) {

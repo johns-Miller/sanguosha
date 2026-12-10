@@ -124,6 +124,10 @@ final class JudgeEngine {
         if (!g.isPlaying() || p == null || !p.isAlive()) return;
 
         g.setPhase(Phase.DRAW);
+        if (!p.isSkipDraw() && p.hasSkill(Skill.SHUANGXIONG)) {
+            RebelSkills.startShuangxiong(g, p);
+            return;
+        }
         if (!p.isSkipDraw() && p.hasSkill(Skill.TUXI)) {
             startTuxi(g, p);
             return;
@@ -136,6 +140,11 @@ final class JudgeEngine {
             startLuoyi(g, p);
             return;
         }
+        normalDraw(g, p);
+    }
+
+    /** 正常摸牌阶段（不触发摸牌阶段开始时的技能），供双雄放弃等流程复用 */
+    static void normalDraw(Game g, Player p) {
         int drawCount = 2;
         // 龙虎斗：1 号位（轮次锚点）的第一个摸牌阶段只摸 1 张，削弱先手压制
         if (g.isDragonTiger() && g.getRound() == 1 && p.getSeat() == g.getRoundAnchorSeat()) {

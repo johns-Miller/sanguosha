@@ -744,6 +744,104 @@ public class RoomService {
         }
     }
 
+    /** 于吉【蛊惑】：扣置一张手牌并声明牌名，令一名其他角色质疑 */
+    public void guhuo(String roomId, String playerId, Integer cardId, String declaredType,
+                      Integer questionSeat, java.util.List<Integer> targets) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.guhuo(g, seatOf(g, playerId), cardId, declaredType, questionSeat, targets);
+        }
+    }
+
+    /** 于吉【蛊惑】：质疑者选择是否质疑 */
+    public void guhuoAsk(String roomId, String playerId, boolean doubt) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.guhuoAsk(g, seatOf(g, playerId), doubt);
+        }
+    }
+
+    /** 荀彧【驱虎】：与一名体力值大于自己的角色拼点 */
+    public void quhu(String roomId, String playerId, Integer cardId, Integer targetSeat) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.quhu(g, seatOf(g, playerId), cardId, targetSeat);
+        }
+    }
+
+    /** 荀彧【驱虎】：被拼点角色选牌 */
+    public void quhuResp(String roomId, String playerId, Integer cardId) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.quhuResp(g, seatOf(g, playerId), cardId);
+        }
+    }
+
+    /** 荀彧【驱虎】：拼点赢后选择伤害目标 */
+    public void quhuDamage(String roomId, String playerId, Integer targetSeat) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.quhuDamage(g, seatOf(g, playerId), targetSeat);
+        }
+    }
+
+    /** 荀彧【节命】：选择摸牌角色 */
+    public void jieming(String roomId, String playerId, Integer targetSeat) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.jieming(g, seatOf(g, playerId), targetSeat);
+        }
+    }
+
+    /** 庞统【涅槃】：是否发动限定技 */
+    public void nieyu(String roomId, String playerId, boolean use) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.nieyu(g, seatOf(g, playerId), use);
+        }
+    }
+
+    /** 太史慈【天义】：与一名角色拼点 */
+    public void tianyi(String roomId, String playerId, Integer cardId, Integer targetSeat) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.tianyi(g, seatOf(g, playerId), cardId, targetSeat);
+        }
+    }
+
+    /** 太史慈【天义】：被拼点角色选牌 */
+    public void tianyiResp(String roomId, String playerId, Integer cardId) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.tianyiResp(g, seatOf(g, playerId), cardId);
+        }
+    }
+
+    /** 颜良文丑【双雄】：是否放弃摸牌并判定 */
+    public void shuangxiong(String roomId, String playerId, boolean active) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.shuangxiong(g, seatOf(g, playerId), active);
+        }
+    }
+
+    /** 董卓【崩坏】：失去 1 点体力或减 1 点体力上限 */
+    public void bengkui(String roomId, String playerId, Integer option) {
+        if (option == null) throw new IllegalArgumentException("【崩坏】请选择一项");
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.bengkui(g, seatOf(g, playerId), option);
+        }
+    }
+
+    /** 董卓【暴虐】：是否进行判定 */
+    public void baonue(String roomId, String playerId, boolean active) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.baonue(g, seatOf(g, playerId), active);
+        }
+    }
+
     /** 妖·周泰【断脉】：指定一名角色；targetSeat 为空表示不发动 */
     public void duanmai(String roomId, String playerId, Integer targetSeat) {
         Game g = mustGet(roomId);
@@ -994,6 +1092,15 @@ public class RoomService {
             pv.setJudgeDisabled(p.isJudgeDisabled());
             pv.setEquipDisabled(p.isEquipDisabled());
             pv.setQimouUsed(p.isQimouUsed());
+            pv.setGuhuoUsed(p.isGuhuoUsed());
+            pv.setQuhuUsed(p.isQuhuUsed());
+            pv.setTianyiUsed(p.isTianyiUsed());
+            pv.setTianyiWin(p.isTianyiWin());
+            pv.setTianyiFailed(p.isTianyiFailed());
+            pv.setNieyuUsed(p.isNieyuUsed());
+            pv.setShuangxiongActive(p.isShuangxiongActive());
+            pv.setShuangxiongRed(p.isShuangxiongRed());
+            pv.setShuangxiongUsed(p.isShuangxiongUsed());
             // 奇谋的距离/出杀加成只在发动当回合、且仍是自己回合时生效
             pv.setQimouX(p.getQimouRound() == g.getRound() && g.getCurrent() == p.getSeat()
                     ? p.getQimouX() : 0);
@@ -1050,6 +1157,7 @@ public class RoomService {
             pv.setSeatOptions(new ArrayList<>(pd.getSeatOptions()));
             pv.setSourceSeat(pd.getSourceSeat());
             pv.setTargetSeat(pd.getTargetSeat());
+            pv.setDeclaredType(pd.getDeclaredType());
             pv.setYours(askSelf);
             // 攻心、涉猎的临时公开信息只返回给本次询问的响应者
             if (me != null && me.getSeat() == pd.getSeat()) {

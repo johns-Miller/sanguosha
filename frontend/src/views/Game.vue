@@ -432,7 +432,8 @@
           :title="sk.desc"
           :class="{ 'skill-used': (sk.name === me.skill && me.skillUsed)
             || (sk.name === 'XIONGLUAN' && me.xiongluanUsed)
-            || (sk.name === 'QIMOU' && me.qimouUsed) }"
+            || (sk.name === 'QIMOU' && me.qimouUsed)
+            || (sk.name === 'SHUANGXIONG' && me.shuangxiongUsed) }"
         >{{ sk.cn }}</span>
         <span v-if="me.tianrenMarks" class="self-mark" title="天任标记：达到体力上限时换 1 点体力上限并摸 2 张牌">天任 {{ me.tianrenMarks }}</span>
         <span v-if="me.jiufaCount" class="self-mark" title="九伐：已累计的不同牌名数量，满 9 个可以亮牌">九伐 {{ me.jiufaCount }}/9</span>
@@ -878,6 +879,238 @@
         </div>
         <div class="star-actions">
           <el-button type="primary" :disabled="!lierenCard" @click="confirmLieren">拼点</el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 于吉【蛊惑】：扣置手牌、声明牌名、指定质疑者与目标 -->
+    <div v-if="guhuoMode" class="star-mask">
+      <div class="star-panel luoyi-panel">
+        <OverlayCollapseButton @click="collapseOverlay" />
+        <div class="star-title">【蛊惑】</div>
+        <div class="star-sub">
+          扣置一张手牌并声明一种基本牌或普通锦囊牌，令一名其他角色选择是否质疑。
+          质疑者若判断错误会失去 1 点体力；若判断正确，此牌作废。
+        </div>
+        <div class="star-section">
+          <div class="star-label">选择扣置的手牌</div>
+          <div class="star-cards">
+            <PlayingCard
+              v-for="c in state.hand"
+              :key="'gh-' + c.id"
+              :card="c"
+              :selected="guhuoCard === c.id"
+              @click="guhuoCard = c.id"
+            />
+          </div>
+        </div>
+        <div class="star-section">
+          <div class="star-label">声明牌名</div>
+          <div class="tuxi-seats">
+            <el-button
+              v-for="t in GUHUO_TYPES"
+              :key="'ght-' + t.value"
+              size="small"
+              :type="guhuoType === t.value ? 'primary' : 'default'"
+              @click="pickGuhuoType(t.value)"
+            >{{ t.label }}</el-button>
+          </div>
+        </div>
+        <div class="star-section">
+          <div class="star-label">选择质疑者</div>
+          <div class="tuxi-seats">
+            <el-button
+              v-for="p in guhuoSeats"
+              :key="'ghq-' + p.seat"
+              size="small"
+              :type="guhuoQuestioner === p.seat ? 'primary' : 'default'"
+              @click="guhuoQuestioner = p.seat"
+            >{{ p.name }}</el-button>
+          </div>
+        </div>
+        <div v-if="guhuoNeedTarget" class="star-section">
+          <div class="star-label">选择目标</div>
+          <div class="tuxi-seats">
+            <el-button
+              v-for="p in guhuoTargetSeats"
+              :key="'ghtg-' + p.seat"
+              size="small"
+              :type="guhuoTargets.includes(p.seat) ? 'primary' : 'default'"
+              @click="toggleGuhuoTarget(p.seat)"
+            >{{ p.name }}</el-button>
+          </div>
+        </div>
+        <div class="star-actions">
+          <el-button type="primary" :disabled="!guhuoReady" @click="confirmGuhuo">发动蛊惑</el-button>
+          <el-button @click="cancelGuhuo">取消</el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 于吉【蛊惑】：质疑者选择是否质疑 -->
+    <div v-if="isGuhuoAskMode" class="star-mask">
+      <div class="star-panel luoyi-panel">
+        <OverlayCollapseButton @click="collapseOverlay" />
+        <div class="star-title">【蛊惑】是否质疑？</div>
+        <div class="star-sub">{{ pending.prompt }}</div>
+        <div class="star-actions">
+          <el-button type="danger" @click="chooseGuhuoAsk(true)">质疑</el-button>
+          <el-button type="primary" @click="chooseGuhuoAsk(false)">不质疑</el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 荀彧【驱虎】/ 太史慈【天义】：被拼点者选牌 -->
+    <div v-if="isPindianRespMode" class="star-mask">
+      <div class="star-panel luoyi-panel">
+        <OverlayCollapseButton @click="collapseOverlay" />
+        <div class="star-title">【{{ isQuhuRespMode ? '驱虎' : '天义' }}】拼点</div>
+        <div class="star-sub">
+          【{{ pindianOppName }}】亮出 {{ pindianRevealedText }}，请选一张手牌拼点：
+          点数大者赢，拼点牌会进入弃牌堆。
+        </div>
+        <div class="star-section">
+          <div class="star-label">选择拼点牌</div>
+          <div class="star-cards">
+            <PlayingCard
+              v-for="c in state.hand"
+              :key="'pd-' + c.id"
+              :card="c"
+              :selected="pindianCard === c.id"
+              @click="pindianCard = c.id"
+            />
+          </div>
+        </div>
+        <div class="star-actions">
+          <el-button type="primary" :disabled="!pindianCard" @click="confirmPindian">拼点</el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 荀彧【驱虎】：拼点赢后选择伤害目标 -->
+    <div v-if="isQuhuDamageMode" class="star-mask">
+      <div class="star-panel luoyi-panel">
+        <OverlayCollapseButton @click="collapseOverlay" />
+        <div class="star-title">【驱虎】选择伤害目标</div>
+        <div class="star-sub">令被拼点角色对其攻击范围内你选择的一名其他角色造成 1 点伤害。</div>
+        <div class="star-actions">
+          <el-button
+            v-for="p in quhuDamageSeats"
+            :key="'qd-' + p.seat"
+            type="danger"
+            @click="chooseQuhuDamage(p.seat)"
+          >{{ p.name }}（{{ p.hp }} 血）</el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 荀彧【节命】：选择摸牌角色 -->
+    <div v-if="isJiemingMode" class="star-mask">
+      <div class="star-panel luoyi-panel">
+        <OverlayCollapseButton @click="collapseOverlay" />
+        <div class="star-title">【节命】选择角色</div>
+        <div class="star-sub">令一名角色将手牌摸至体力上限（至多摸至 5 张）。</div>
+        <div class="star-actions">
+          <el-button
+            v-for="p in jiemingSeats"
+            :key="'jm-' + p.seat"
+            type="primary"
+            @click="chooseJieming(p.seat)"
+          >{{ p.name }}（{{ p.handCount }}/{{ Math.min(5, p.maxHp) }}）</el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 庞统【涅槃】：是否发动限定技 -->
+    <div v-if="isNieyuMode" class="star-mask">
+      <div class="star-panel luoyi-panel">
+        <OverlayCollapseButton @click="collapseOverlay" />
+        <div class="star-title">【涅槃】是否发动？</div>
+        <div class="star-sub">
+          限定技：弃置你区域里的所有牌，复原武将牌，回复至 3 点体力并摸三张牌。
+        </div>
+        <div class="star-actions">
+          <el-button type="danger" @click="chooseNieyu(true)">发动涅槃</el-button>
+          <el-button @click="chooseNieyu(false)">放弃</el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 颜良文丑【双雄】：是否放弃摸牌并判定 -->
+    <div v-if="isShuangxiongMode" class="star-mask">
+      <div class="star-panel luoyi-panel">
+        <OverlayCollapseButton @click="collapseOverlay" />
+        <div class="star-title">【双雄】是否放弃摸牌？</div>
+        <div class="star-sub">
+          放弃摸牌并进行判定，获得判定牌；本回合可将与判定牌颜色不同的一张手牌当【决斗】使用。
+        </div>
+        <div class="star-actions">
+          <el-button type="danger" @click="chooseShuangxiong(true)">放弃摸牌，判定</el-button>
+          <el-button @click="chooseShuangxiong(false)">正常摸牌</el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 董卓【崩坏】：失去体力或减体力上限 -->
+    <div v-if="isBengkuiMode" class="star-mask">
+      <div class="star-panel luoyi-panel">
+        <OverlayCollapseButton @click="collapseOverlay" />
+        <div class="star-title">【崩坏】选择一项</div>
+        <div class="star-sub">当前有体力值比你小的角色，结束阶段必须选择：</div>
+        <div class="star-actions">
+          <el-button type="danger" @click="chooseBengkui(1)">失去 1 点体力</el-button>
+          <el-button type="warning" @click="chooseBengkui(2)">减 1 点体力上限</el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 董卓【暴虐】：是否进行判定 -->
+    <div v-if="isBaonueMode" class="star-mask">
+      <div class="star-panel luoyi-panel">
+        <OverlayCollapseButton @click="collapseOverlay" />
+        <div class="star-title">【暴虐】是否判定？</div>
+        <div class="star-sub">主公技：其他群势力角色造成伤害后，你可以判定，若为黑桃，主公回复 1 点体力。</div>
+        <div class="star-actions">
+          <el-button type="danger" @click="chooseBaonue(true)">进行判定</el-button>
+          <el-button @click="chooseBaonue(false)">放弃</el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 庞统【连环】：重铸或当铁索连环使用 -->
+    <div v-if="lianhuanMode" class="star-mask">
+      <div class="star-panel luoyi-panel">
+        <OverlayCollapseButton @click="collapseOverlay" />
+        <div class="star-title">【连环】</div>
+        <div class="star-sub">选择一张梅花手牌：可以重铸摸一张，或当【铁索连环】使用。</div>
+        <div class="star-section">
+          <div class="star-label">选择梅花手牌</div>
+          <div class="star-cards">
+            <PlayingCard
+              v-for="c in state.hand.filter(x => x.suit === '♣')"
+              :key="'lh-' + c.id"
+              :card="c"
+              :selected="lianhuanCard === c.id"
+              @click="lianhuanCard = c.id"
+            />
+          </div>
+        </div>
+        <div class="star-section">
+          <div class="star-label">选择至多两名角色（不选则重铸）</div>
+          <div class="tuxi-seats">
+            <el-button
+              v-for="p in (state.players || []).filter(x => x.alive)"
+              :key="'lht-' + p.seat"
+              size="small"
+              :type="lianhuanTargets.includes(p.seat) ? 'primary' : 'default'"
+              @click="toggleLianhuanTarget(p.seat)"
+            >{{ p.name }}</el-button>
+          </div>
+        </div>
+        <div class="star-actions">
+          <el-button type="primary" :disabled="!lianhuanReady" @click="confirmLianhuan(true)">当铁索使用</el-button>
+          <el-button :disabled="!lianhuanReady" @click="confirmLianhuan(false)">重铸摸一张</el-button>
+          <el-button @click="cancelLianhuan">取消</el-button>
         </div>
       </div>
     </div>
@@ -1761,6 +1994,8 @@ import {
   guidao, leiji, huangtian, fanjianSuit, guanxing, liuli, tianxiang, tianxiangChoice,
   lvxinChoice, yaowu, mulligan, xiongmStart, xiongmPut, jiufaStart, jiufaPick,
   shensu, shensuTarget, jushou, jushouChoice, jiewei, pojun, duanmai, fenji,
+  guhuo, guhuoAsk, quhu, quhuResp, quhuDamage, jieming, nieyu, tianyi, tianyiResp,
+  shuangxiong, bengkui, baonue,
   congjian, kuanggu,
   surrender as surrenderApi, surrenderVote as surrenderVoteApi,
   surrenderWithdraw as surrenderWithdrawApi,
@@ -1935,11 +2170,15 @@ const SKILL_RULES = {
   QIANGXI: { cards: [0, 1], targets: 1, label: '强袭', hint: '失去 1 点体力（不选牌），或弃置 1 张武器牌，对攻击范围内一名其他角色造成 1 点伤害', filter: 'weapon', targetFilter: 'attackRange' },
   XIONGLUAN: { cards: [0, 0], targets: 1, label: '雄乱', hint: '限定技：废除你的判定区和装备区（其中的牌全部弃置），指定一名其他角色；直到回合结束，你对其使用牌无距离和次数限制，且其不能使用或打出手牌' },
   QIMOU: { cards: [0, 0], targets: 0, label: '奇谋', hint: '限定技：失去任意点体力 X，本回合计算与其他角色的距离-X，且可以多使用 X 张【杀】' },
+  QUHU: { cards: [1, 1], targets: 1, label: '驱虎', hint: '与一名体力值大于你的角色拼点：你赢则令其对你选择的另一名角色造成 1 点伤害，你输则其对你造成 1 点伤害', targetFilter: 'higherHp' },
+  TIANYI: { cards: [1, 1], targets: 1, label: '天义', hint: '与一名角色拼点：你赢则本回合攻击范围无限、可额外使用一张【杀】；你输则本回合不能使用【杀】' },
+  JIUCHI: { cards: [1, 1], targets: 0, label: '酒池', hint: '选择一张黑桃手牌当【酒】使用', filter: 'spade' },
+  SHUANGXIONG: { cards: [1, 1], targets: 1, label: '双雄', hint: '选择一张与判定牌颜色不同的手牌当【决斗】使用', filter: 'shuangxiong' },
   // 龙魂：目标数由花色决定，这里用 'suit' 占位
   LONGHUN: { cards: [1, 1],  targets: 'suit', label: '龙魂', hint: '选 1 张牌：红桃当【桃】（不用选目标）、方块当火【杀】（选 1 个目标）；梅花当【闪】、黑桃当【无懈可击】只能在响应时打出', filter: 'longhun' }
 }
 /** 每回合只能发动一次的技能 */
-const ONE_SHOT_SKILLS = ['RENDE', 'ZHIENG', 'LIJIAN', 'JIEYIN', 'GONGXIN', 'QINGNANG', 'FANJIAN', 'LVXIN', 'LIMU', 'QIANGXI', 'XIONGLUAN', 'QIMOU']
+const ONE_SHOT_SKILLS = ['RENDE', 'ZHIENG', 'LIJIAN', 'JIEYIN', 'GONGXIN', 'QINGNANG', 'FANJIAN', 'LVXIN', 'LIMU', 'QIANGXI', 'XIONGLUAN', 'QIMOU', 'QUHU', 'TIANYI']
 
 const me = computed(() => state.value?.players.find((p) => p.you) || null)
 const candidates = computed(() => me.value?.candidates || [])
@@ -2799,6 +3038,194 @@ async function giveUpLieren() {
   lierenCard.value = null
 }
 
+// ---------------- 于吉 / 荀彧 / 庞统 / 太史慈 ----------------
+
+const isGuhuoAskMode = computed(
+  () => !!pending.value && pending.value.yours && pending.value.type === 'GUHUO_ASK'
+)
+const isQuhuRespMode = computed(
+  () => !!pending.value && pending.value.yours && pending.value.type === 'QUHU_RESP'
+)
+const isTianyiRespMode = computed(
+  () => !!pending.value && pending.value.yours && pending.value.type === 'TIANYI_RESP'
+)
+const isPindianRespMode = computed(() => isQuhuRespMode.value || isTianyiRespMode.value)
+const pindianCard = ref(null)
+const pindianRevealedText = computed(() => {
+  const c = (pending.value?.revealedCards || [])[0]
+  return c ? `${c.suit}${c.point}${c.typeCn}（${c.point} 点）` : ''
+})
+const pindianOppName = computed(() => seatName(pending.value?.sourceSeat))
+
+async function confirmPindian() {
+  if (!pindianCard.value) return
+  const fn = isQuhuRespMode.value ? quhuResp : tianyiResp
+  await guard(() => fn(roomId, { playerId, cardId: pindianCard.value.id }))
+  pindianCard.value = null
+}
+
+const isQuhuDamageMode = computed(
+  () => !!pending.value && pending.value.yours && pending.value.type === 'QUHU_DAMAGE'
+)
+const quhuDamageSeats = computed(() =>
+  (pending.value?.seatOptions || [])
+    .map((s) => state.value?.players.find((p) => p.seat === s))
+    .filter(Boolean)
+)
+async function chooseQuhuDamage(seat) {
+  await guard(() => quhuDamage(roomId, { playerId, targetSeat: seat }))
+}
+
+const isJiemingMode = computed(
+  () => !!pending.value && pending.value.yours && pending.value.type === 'JIEMING'
+)
+const jiemingSeats = computed(() =>
+  (pending.value?.seatOptions || [])
+    .map((s) => state.value?.players.find((p) => p.seat === s))
+    .filter(Boolean)
+)
+async function chooseJieming(seat) {
+  await guard(() => jieming(roomId, { playerId, targetSeat: seat }))
+}
+
+const isNieyuMode = computed(
+  () => !!pending.value && pending.value.yours && pending.value.type === 'NIEYU'
+)
+async function chooseNieyu(use) {
+  await guard(() => nieyu(roomId, { playerId, use }))
+}
+
+// ---------------- 颜良文丑 / 董卓 ----------------
+
+const isShuangxiongMode = computed(
+  () => !!pending.value && pending.value.yours && pending.value.type === 'SHUANGXIONG'
+)
+async function chooseShuangxiong(active) {
+  await guard(() => shuangxiong(roomId, { playerId, active }))
+}
+
+const isBengkuiMode = computed(
+  () => !!pending.value && pending.value.yours && pending.value.type === 'BENGKUI'
+)
+async function chooseBengkui(option) {
+  await guard(() => bengkui(roomId, { playerId, option }))
+}
+
+const isBaonueMode = computed(
+  () => !!pending.value && pending.value.yours && pending.value.type === 'BAONUE'
+)
+async function chooseBaonue(active) {
+  await guard(() => baonue(roomId, { playerId, active }))
+}
+
+async function chooseGuhuoAsk(doubt) {
+  await guard(() => guhuoAsk(roomId, { playerId, doubt }))
+}
+
+// 蛊惑发动面板
+const guhuoMode = ref(false)
+const guhuoCard = ref(null)
+const guhuoType = ref('SHA')
+const guhuoQuestioner = ref(null)
+const guhuoTargets = ref([])
+const GUHUO_TYPES = [
+  { value: 'SHA', label: '杀', target: 1 },
+  { value: 'TAO', label: '桃', target: 1 },
+  { value: 'WUZHONG', label: '无中生有', target: 0 },
+  { value: 'JUEDOU', label: '决斗', target: 1 },
+  { value: 'GUOHE', label: '过河拆桥', target: 1 },
+  { value: 'SHUNSHOU', label: '顺手牵羊', target: 1 },
+  { value: 'NANMAN', label: '南蛮入侵', target: 0 },
+  { value: 'WANJIAN', label: '万箭齐发', target: 0 },
+  { value: 'TAOYUAN', label: '桃园结义', target: 0 },
+  { value: 'WUGU', label: '五谷丰登', target: 0 }
+]
+const guhuoRule = computed(() => GUHUO_TYPES.find((t) => t.value === guhuoType.value))
+const guhuoNeedTarget = computed(() => (guhuoRule.value?.target || 0) > 0)
+const guhuoSeats = computed(() =>
+  (state.value?.players || []).filter((p) => p.alive && p.seat !== state.value?.mySeat)
+)
+const guhuoTargetSeats = computed(() => {
+  const all = (state.value?.players || []).filter((p) => p.alive)
+  if (guhuoType.value === 'TAO') return all.filter((p) => p.seat === state.value?.mySeat && p.hp < p.maxHp)
+  return all.filter((p) => p.seat !== state.value?.mySeat)
+})
+const guhuoReady = computed(
+  () => !!guhuoCard.value && guhuoQuestioner.value !== null
+    && (!guhuoNeedTarget.value || guhuoTargets.value.length === 1)
+)
+
+function enterGuhuo() {
+  guhuoMode.value = true
+  guhuoCard.value = null
+  guhuoType.value = 'SHA'
+  guhuoQuestioner.value = null
+  guhuoTargets.value = []
+  skillMode.value = false
+  selectedCard.value = null
+  selectedTargets.value = []
+}
+function cancelGuhuo() {
+  guhuoMode.value = false
+  guhuoCard.value = null
+  guhuoQuestioner.value = null
+  guhuoTargets.value = []
+}
+function pickGuhuoType(v) {
+  guhuoType.value = v
+  guhuoTargets.value = []
+}
+function toggleGuhuoTarget(seat) {
+  guhuoTargets.value = guhuoTargets.value.includes(seat) ? [] : [seat]
+}
+async function confirmGuhuo() {
+  if (!guhuoReady.value) return
+  await guard(() => guhuo(roomId, {
+    playerId,
+    cardId: guhuoCard.value.id,
+    declaredType: guhuoType.value,
+    questionSeat: guhuoQuestioner.value,
+    targets: [...guhuoTargets.value]
+  }))
+  cancelGuhuo()
+}
+
+// 连环：重铸或当铁索使用
+const lianhuanMode = ref(false)
+const lianhuanCard = ref(null)
+const lianhuanTargets = ref([])
+const lianhuanReady = computed(() => !!lianhuanCard.value)
+function enterLianhuan() {
+  lianhuanMode.value = true
+  lianhuanCard.value = null
+  lianhuanTargets.value = []
+  skillMode.value = false
+}
+function cancelLianhuan() {
+  lianhuanMode.value = false
+  lianhuanCard.value = null
+  lianhuanTargets.value = []
+}
+function toggleLianhuanTarget(seat) {
+  const i = lianhuanTargets.value.indexOf(seat)
+  if (i >= 0) lianhuanTargets.value.splice(i, 1)
+  else if (lianhuanTargets.value.length < 2) lianhuanTargets.value.push(seat)
+}
+async function confirmLianhuan(asTieSuo) {
+  if (!lianhuanReady.value) return
+  if (asTieSuo && !lianhuanTargets.value.length) {
+    ElMessage.warning('请选择 1-2 名角色')
+    return
+  }
+  await guard(() => useSkill(roomId, {
+    playerId,
+    skill: 'LIANHUAN',
+    cardIds: [lianhuanCard.value.id],
+    targets: asTieSuo ? [...lianhuanTargets.value] : []
+  }))
+  cancelLianhuan()
+}
+
 const isLuoyiMode = computed(
   () => !!pending.value && pending.value.yours && pending.value.type === 'LUOYI'
 )
@@ -2817,6 +3244,9 @@ const isStarMode = computed(
     || isJushouMode.value || isJushouChoiceMode.value || isJieweiMode.value
     || isPojunMode.value
     || isDuanmaiMode.value || isFenjiMode.value
+    || isGuhuoAskMode.value || isPindianRespMode.value || isQuhuDamageMode.value
+    || isJiemingMode.value || isNieyuMode.value
+    || isShuangxiongMode.value || isBengkuiMode.value || isBaonueMode.value
 )
 /** 七星：起始固定 4 张；替换时最多 min(手牌, 星) 张 */
 const starMax = computed(() => {
@@ -3021,13 +3451,23 @@ function skillSeatBlock(r, p) {
   if (r.targetFilter === 'attackRange') {
     return !p.inAttackRange;
   }
+  // 驱虎：只能选体力值大于自己的角色
+  if (r.targetFilter === 'higherHp') {
+    return (p.hp ?? 0) <= (me.value?.hp ?? 0);
+  }
   return false
 }
 const canUseSkill = computed(() => {
-  if (!canPlayNow.value || !skillRule.value) return false
+  if (!canPlayNow.value) return false
+  if (mySkill.value === 'GUHUO') return !me.value?.guhuoUsed
+  if (mySkill.value === 'LIANHUAN') return true
+  if (mySkill.value === 'SHUANGXIONG') return !!me.value?.shuangxiongActive && !me.value?.shuangxiongUsed
+  if (!skillRule.value) return false
   if (!ONE_SHOT_SKILLS.includes(mySkill.value)) return true
   const used = mySkill.value === 'XIONGLUAN' ? me.value?.xiongluanUsed
     : mySkill.value === 'QIMOU' ? me.value?.qimouUsed
+    : mySkill.value === 'QUHU' ? me.value?.quhuUsed
+    : mySkill.value === 'TIANYI' ? me.value?.tianyiUsed
     : me.value?.skillUsed
   return !used
 })
@@ -3313,6 +3753,10 @@ function isDisabled(card) {
     if (r.filter === 'shan') return card.type !== 'SHAN'
     if (r.filter === 'black') return !!card.red
     if (r.filter === 'heart') return card.suit !== '♥'
+    if (r.filter === 'spade') return card.suit !== '♠'
+    if (r.filter === 'shuangxiong') {
+      return !me.value?.shuangxiongActive || (!!card.red === !!me.value?.shuangxiongRed)
+    }
     // 强袭：手牌里只有武器牌能作为弃置代价
     if (r.filter === 'weapon') return card.category !== 'WEAPON'
     // 龙魂：出牌阶段只有红桃（桃）、方块（火杀）能用
@@ -3341,6 +3785,14 @@ function enterSkill() {
   if (mySkill.value === 'QIMOU') {
     qimouMode.value = true
     skillMode.value = false
+    return
+  }
+  if (mySkill.value === 'GUHUO') {
+    enterGuhuo()
+    return
+  }
+  if (mySkill.value === 'LIANHUAN') {
+    enterLianhuan()
     return
   }
   skillMode.value = true
@@ -3616,6 +4068,20 @@ function onCardClick(card) {
     if (r.filter === 'black' && card.red) {
       ElMessage.warning('【奇袭】只能选择黑色牌')
       return
+    }
+    if (r.filter === 'spade' && card.suit !== '♠') {
+      ElMessage.warning('【酒池】只能选择黑桃手牌')
+      return
+    }
+    if (r.filter === 'shuangxiong') {
+      if (!me.value?.shuangxiongActive) {
+        ElMessage.warning('【双雄】本回合尚未发动')
+        return
+      }
+      if (!!card.red === !!me.value?.shuangxiongRed) {
+        ElMessage.warning('【双雄】只能选择与判定牌颜色不同的手牌')
+        return
+      }
     }
     if (r.filter === 'weapon' && card.category !== 'WEAPON') {
       ElMessage.warning('【强袭】只能弃置武器牌；也可以不选牌，直接失去 1 点体力发动')

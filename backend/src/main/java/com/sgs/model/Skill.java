@@ -247,7 +247,38 @@ public enum Skill {
                     + "然后摸一张牌；若你给出的牌是装备牌，则改为摸两张牌"),
     QIMOU("奇谋", "界·魏延", Kind.ACTIVE,
             "限定技：出牌阶段，你可以失去任意点体力（记为 X），然后本回合你计算与其他角色的距离-X，"
-                    + "且可以多使用 X 张【杀】");
+                    + "且可以多使用 X 张【杀】"),
+    // ---- 于吉 / 荀彧 / 庞统 / 太史慈 ----
+    GUHUO("蛊惑", "于吉", Kind.ACTIVE,
+            "出牌阶段限一次：扣置一张手牌并声明为一张基本牌或普通锦囊牌，"
+                    + "然后令一名其他角色选择是否质疑。若无人质疑或质疑错误，此牌按声明结算；"
+                    + "若质疑正确，此牌作废，你失去 1 点体力，质疑者摸一张牌。"
+                    + "因蛊惑失去过体力的角色获得「缠怨」，体力为 1 时其所有技能无效"),
+    JIEMING("节命", "荀彧", Kind.PASSIVE,
+            "当你受到 1 点伤害后，你可以令一名角色将手牌摸至 X 张（X 为其体力上限且至多 5）"),
+    QUHU("驱虎", "荀彧", Kind.ACTIVE,
+            "出牌阶段限一次：你可以与一名体力值大于你的其他角色拼点。若你赢，"
+                    + "该角色对其攻击范围内你选择的一名角色造成 1 点伤害；若你没赢，其对你造成 1 点伤害"),
+    LIANHUAN("连环", "庞统", Kind.CONVERT,
+            "出牌阶段，你可以将一张梅花手牌当【铁索连环】使用或重铸"),
+    NIEYU("涅槃", "庞统", Kind.PASSIVE,
+            "限定技：当你处于濒死状态时，你可以弃置区域里的所有牌，然后复原武将牌，"
+                    + "摸三张牌并将体力回复至 3 点"),
+    TIANYI("天义", "太史慈", Kind.ACTIVE,
+            "出牌阶段限一次：你可以与一名角色拼点。若你赢，本回合你使用【杀】无距离限制，"
+                    + "且可以额外使用一张【杀】；若你没赢，本回合你不能使用【杀】"),
+    SHUANGXIONG("双雄", "颜良文丑", Kind.CONVERT,
+            "摸牌阶段开始时，你可以放弃摸牌，进行判定，当判定牌生效后，你获得之。"
+                    + "若如此做，你于此回合内可以将与之颜色不同的一张手牌当【决斗】使用"),
+    JIUCHI("酒池", "董卓", Kind.CONVERT,
+            "你可以将一张黑桃手牌当【酒】使用"),
+    ROULIN("肉林", "董卓", Kind.PASSIVE,
+            "锁定技，每当你使用【杀】指定一名女性角色为目标后，其需依次使用两张【闪】才能抵消；"
+                    + "每当你成为女性角色使用【杀】的目标后，你需依次使用两张【闪】才能抵消"),
+    BENGKUI("崩坏", "董卓", Kind.PASSIVE,
+            "锁定技，结束阶段，若有体力值小于你的角色，你选择一项：1.失去1点体力；2.减1点体力上限"),
+    BAONUE("暴虐", "董卓", Kind.PASSIVE,
+            "主公技，每当其他群势力角色造成伤害后，其可以进行判定，若结果为黑桃，你回复1点体力");
 
     public enum Kind { ACTIVE, CONVERT, PASSIVE }
 
@@ -277,8 +308,9 @@ public enum Skill {
     public int targetCount() {
         return switch (this) {
             case RENDE, WUSHENG, WUSHEN, GUOSE, LONGDAN, KUANGFENG, JIEYIN, GONGXIN,
-                 QINGNANG, FANJIAN, LVXIN, HUOJI, PINGXIANG, QIANGXI, XIONGLUAN -> 1;
-            case LIJIAN -> 2;
+                 QINGNANG, FANJIAN, LVXIN, HUOJI, PINGXIANG, QIANGXI, XIONGLUAN,
+                 QUHU, TIANYI, SHUANGXIONG -> 1;
+            case LIJIAN, LIANHUAN -> 2;
             // 大雾目标数由消耗的星数决定，前端单独处理
             case DAWU -> 99;
             default -> 0;

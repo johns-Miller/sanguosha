@@ -226,8 +226,10 @@ final class GameSetup {
         }
         p.setGeneral(general);
         p.setGender(genderOf(general));
-        // 体力上限按标准版武将设定，主公 +1
-        p.setMaxHp(GeneralInfo.baseHp(general) + (p.getRole() == Role.LORD ? 1 : 0));
+        // 体力上限按标准版武将设定，主公 +1；董卓固定 8 血（其主公技已按 8 血设计）
+        int maxHp = GeneralInfo.baseHp(general);
+        if (p.getRole() == Role.LORD && !"董卓".equals(general)) maxHp += 1;
+        p.setMaxHp(maxHp);
         p.setHp(p.getMaxHp());
         p.setSkills(new ArrayList<>(Skill.allOfGeneral(general)));
         p.setSkill(Skill.ofGeneral(general));

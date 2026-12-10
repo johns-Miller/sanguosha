@@ -13,6 +13,7 @@ import static com.sgs.engine.PlayEngine.*;
 import static com.sgs.engine.ResponseEngine.*;
 import static com.sgs.engine.CombatEngine.*;
 import static com.sgs.engine.NewGeneralSkills.*;
+import static com.sgs.engine.FourGeneralsSkills.*;
 
 /**
  * 被动 / 触发型技能与群体响应队列：绝境、雄幕、九伐、耀武、连营、鬼道、
@@ -81,6 +82,10 @@ final class SkillEngine {
         congjianSettle(g);
         // 界·魏延【狂骨】：伤害结算后询问回血 / 摸牌
         kuangguSettle(g);
+        // 荀彧【节命】：伤害结算后询问令谁摸牌
+        jiemingSettle(g);
+        // 董卓【暴虐】：其他群势力造成伤害后的判定队列
+        RebelSkills.baonueSettle(g);
         // 投降：队友减员时刷新表决名单，全票通过后在安全点执行阵营阵亡
         SurrenderEngine.evaluate(g);
         SurrenderEngine.settle(g);
@@ -1031,6 +1036,9 @@ final class SkillEngine {
             case GANGLIE -> afterGanglieJudge(g, owner, g.playerAt(r.getSourceSeat()), result);
             case LEIJI -> afterLeijiJudge(g, owner, r.getTargetSeat(), result);
             case LUOSHEN -> luoshenApply(g, owner, result);
+            case SHUANGXIONG -> RebelSkills.afterShuangxiongJudge(g, owner, result);
+            case BAONUE -> RebelSkills.afterBaonueJudge(g, owner,
+                    g.playerAt(r.getTargetSeat()), result);
         }
     }
 
@@ -1509,7 +1517,7 @@ final class SkillEngine {
     /** 群体响应中有人进濒死：保存队列，救完继续 */
     static void afterGroupDamage(Game g, Pending group) {
         Pending now = g.getPending();
-        if (now != null && now.getType() == Pending.Type.TAO) {
+        if (CombatEngine.isDyingPending(now)) {
             g.setResumePending(group);
         } else if (g.isPlaying() && group.getQueue() != null && !group.getQueue().isEmpty()) {
             advanceQueue(g, group);

@@ -244,12 +244,13 @@ final class ResponseEngine {
                     CardType st = pd.getShaType() == null ? CardType.SHA : pd.getShaType();
                     // 无双：先连续打完 2 张【闪】才算抵消（打满之前不结算雷击）
                     if (pd.getRespLeft() > 1) {
+                        String extra = shanExtraLabel(g, pd);
                         pd.setRespLeft(pd.getRespLeft() - 1);
                         pd.setOptions(respOptions(g, p, CardType.SHAN));
-                        pd.setPrompt("【无双】：还需再打出 " + pd.getRespLeft()
+                        pd.setPrompt("【" + extra + "】：还需再打出 " + pd.getRespLeft()
                                 + " 张【闪】才能抵消此【" + st.getCn() + "】");
                         g.setPending(pd);
-                        g.log("【无双】" + p.getName() + " 打出 1 张【闪】，还需再打出 "
+                        g.log("【" + extra + "】" + p.getName() + " 打出 1 张【闪】，还需再打出 "
                                 + pd.getRespLeft() + " 张");
                         g.touch();
                         return;
@@ -407,7 +408,8 @@ final class ResponseEngine {
                     QIXING_INIT, QIXING_REPLACE, FANJIAN_SUIT, PICK_CARD,
                     LVXIN_CHOICE, YAOWU, MULLIGAN, XIONGMU_START, XIONGMU_PUT, JIUFA_START, JIUFA_PICK,
                     SHENSU, SHENSU_TARGET, JUSHOU, JUSHOU_CHOICE, JIEWEI,
-                    DUANMAI, FENJI, CONGJIAN, KUANGGU -> true;
+                    DUANMAI, FENJI, CONGJIAN, KUANGGU,
+                    SHUANGXIONG, BENGKUI, BAONUE -> true;
             default -> false;
         };
     }
@@ -454,6 +456,9 @@ final class ResponseEngine {
             case FENJI -> GameEngine.fenji(g, seat, false);
             case CONGJIAN -> GameEngine.congjian(g, seat, null, null);
             case KUANGGU -> GameEngine.kuanggu(g, seat, 2);
+            case SHUANGXIONG -> GameEngine.shuangxiong(g, seat, false);
+            case BENGKUI -> GameEngine.bengkui(g, seat, 1);
+            case BAONUE -> GameEngine.baonue(g, seat, false);
             default -> throw new IllegalArgumentException(skillAskHint(pd));
         }
     }
@@ -490,11 +495,26 @@ final class ResponseEngine {
             case CONGJIAN -> "这是【从谏】询问：请在面板里选一张牌和一名其他目标角色后点「交给」，"
                     + "或点「不发动」";
             case KUANGGU -> "这是【狂骨】询问：请在面板里选「回复 1 点体力」或「摸一张牌」";
+            case SHUANGXIONG -> "这是【双雄】询问：请在面板里点「发动双雄」或「放弃摸牌」";
+            case BENGKUI -> "这是【崩坏】询问：请在面板里选择「失去 1 点体力」或「减 1 点体力上限」";
+            case BAONUE -> "这是【暴虐】询问：请在面板里点「判定」或「放弃」";
             default -> "这类询问有专属面板（页面若是旧版请按 Ctrl+Shift+R 强制刷新后再操作）";
         };
     }
 
     /** 杀被闪避后的处理：武器特效 or 下一个目标 */
+    /** 【无双】/【肉林】都可能要求连续出两张【闪】，提示文字按实际技能显示 */
+    private static String shanExtraLabel(Game g, Pending pd) {
+        Player src = g.playerAt(pd.getSourceSeat());
+        Player target = g.playerAt(pd.getSeat());
+        if (src != null && target != null
+                && ((src.hasSkill(Skill.ROULIN) && "F".equals(target.getGender()))
+                    || (target.hasSkill(Skill.ROULIN) && "F".equals(src.getGender())))) {
+            return "肉林";
+        }
+        return "无双";
+    }
+
     static void afterShan(Game g, Pending pd, Player target) {
         Player src = pd.getSourceSeat() >= 0 ? g.playerAt(pd.getSourceSeat()) : null;
 

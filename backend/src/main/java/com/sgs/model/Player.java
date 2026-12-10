@@ -186,6 +186,33 @@ public class Player {
     /** 界·魏延【奇谋】：发动时的轮次（防止跨回合残留） */
     private int qimouRound = -1;
 
+    // ---- 于吉 / 荀彧 / 庞统 / 太史慈 ----
+    /** 于吉【蛊惑】：因蛊惑失去体力获得的「缠怨」标记 */
+    private int chanyuan = 0;
+    /** 于吉【蛊惑】：本出牌阶段是否已发动 */
+    private boolean guhuoUsed = false;
+    /** 荀彧【驱虎】：本出牌阶段是否已发动 */
+    private boolean quhuUsed = false;
+    /** 太史慈【天义】：本出牌阶段是否已发动 */
+    private boolean tianyiUsed = false;
+    /** 太史慈【天义】：本回合拼点是否赢 / 没赢 */
+    private boolean tianyiWin = false;
+    private boolean tianyiFailed = false;
+    /** 庞统【涅槃】：限定技是否已发动 */
+    private boolean nieyuUsed = false;
+    /** 庞统【连环】：本出牌阶段是否已重铸过（重铸不计入主动技次数） */
+    private boolean lianhuanUsed = false;
+
+    // ---- 颜良文丑 / 董卓 ----
+    /** 颜良文丑【双雄】：本回合可将与判定牌颜色不同的手牌当【决斗】使用 */
+    private boolean shuangxiongActive = false;
+    /** 颜良文丑【双雄】：本回合判定牌是否为红色 */
+    private boolean shuangxiongRed = false;
+    /** 颜良文丑【双雄】：本回合是否已经将一张牌当【决斗】使用（每回合限一张） */
+    private boolean shuangxiongUsed = false;
+    /** 董卓【崩坏】：本回合结束阶段是否已经询问过（避免重复触发） */
+    private boolean bengkuiDone = false;
+
     public int getHandCount() { return hand.size(); }
 
     /** 周泰【不屈】：武将牌上的【创】数量 */
@@ -213,7 +240,10 @@ public class Player {
 
     /** 是否拥有某个技能（兼容只设置了主技能的旧数据 / 测试） */
     public boolean hasSkill(Skill s) {
-        return s != null && (skills.contains(s) || s == skill);
+        if (s == null) return false;
+        // 于吉【缠怨】：体力为 1 时，其其他技能无效（缠怨是标记，不占技能位）
+        if (chanyuan > 0 && hp == 1) return false;
+        return skills.contains(s) || s == skill;
     }
 
     public int getWeaponRange() {

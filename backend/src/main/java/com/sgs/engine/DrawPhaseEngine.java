@@ -670,6 +670,8 @@ public static void qixingInit(Game g, int seat, List<Integer> cardIds) {
     /** 判定牌生效：洛神的牌由洛神自己收走；郭嘉【天妒】获得；否则进弃牌堆 */
     static Card finishJudge(Game g, Player p, Card c, String reason) {
         if ("洛神".equals(reason)) return c;
+        // 双雄：判定牌由技能获得，不能先进入弃牌堆
+        if ("双雄".equals(reason)) return c;
         if (p.hasSkill(Skill.TIANDU)) {
             c.setAsType(null);
             p.getHand().add(c);

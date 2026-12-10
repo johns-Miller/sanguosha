@@ -112,6 +112,20 @@ public class PlayerVO {
     private boolean qimouUsed;
     /** 界·魏延【奇谋】：本回合的 X */
     private int qimouX;
+    /** 于吉【蛊惑】本回合是否已发动 */
+    private boolean guhuoUsed;
+    /** 荀彧【驱虎】本回合是否已发动 */
+    private boolean quhuUsed;
+    /** 太史慈【天义】本回合是否已发动 / 拼点结果 */
+    private boolean tianyiUsed;
+    private boolean tianyiWin;
+    private boolean tianyiFailed;
+    /** 庞统【涅槃】：限定技是否已发动 */
+    private boolean nieyuUsed;
+    /** 颜良文丑【双雄】：本回合是否已发动 / 判定牌是否为红色 */
+    private boolean shuangxiongActive;
+    private boolean shuangxiongRed;
+    private boolean shuangxiongUsed;
     private int distance = -1;
     private boolean inAttackRange;
 }

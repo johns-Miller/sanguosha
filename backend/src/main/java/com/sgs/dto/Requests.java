@@ -404,4 +404,94 @@ public class Requests {
         /** 带数值的主动技参数（界·魏延【奇谋】的 X） */
         private Integer amount;
     }
+
+    /** 于吉【蛊惑】：扣置 cardId，声明 declaredType，令 questionSeat 质疑 */
+    @Data
+    public static class Guhuo {
+        private String playerId;
+        private Integer cardId;
+        /** CardType 枚举名，如 SHA / TAO / WUZHONG */
+        private String declaredType;
+        private Integer questionSeat;
+        private List<Integer> targets;
+    }
+
+    /** 于吉【蛊惑】：质疑者选择是否质疑 */
+    @Data
+    public static class GuhuoAsk {
+        private String playerId;
+        private Boolean doubt;
+    }
+
+    /** 荀彧【驱虎】：cardId 拼点牌，targetSeat 被拼点角色 */
+    @Data
+    public static class Quhu {
+        private String playerId;
+        private Integer cardId;
+        private Integer targetSeat;
+    }
+
+    /** 荀彧【驱虎】：被拼点角色选牌 */
+    @Data
+    public static class QuhuResp {
+        private String playerId;
+        private Integer cardId;
+    }
+
+    /** 荀彧【驱虎】：拼点赢后选择伤害目标 */
+    @Data
+    public static class QuhuDamage {
+        private String playerId;
+        private Integer targetSeat;
+    }
+
+    /** 荀彧【节命】：选择摸牌角色 */
+    @Data
+    public static class Jieming {
+        private String playerId;
+        private Integer targetSeat;
+    }
+
+    /** 庞统【涅槃】：use=true 发动 */
+    @Data
+    public static class Nieyu {
+        private String playerId;
+        private Boolean use;
+    }
+
+    /** 太史慈【天义】：cardId 拼点牌，targetSeat 被拼点角色 */
+    @Data
+    public static class Tianyi {
+        private String playerId;
+        private Integer cardId;
+        private Integer targetSeat;
+    }
+
+    /** 太史慈【天义】：被拼点角色选牌 */
+    @Data
+    public static class TianyiResp {
+        private String playerId;
+        private Integer cardId;
+    }
+
+    /** 颜良文丑【双雄】：是否放弃摸牌并判定 */
+    @Data
+    public static class Shuangxiong {
+        private String playerId;
+        private Boolean active;
+    }
+
+    /** 董卓【崩坏】：option=1 失去 1 点体力，option=2 减 1 点体力上限 */
+    @Data
+    public static class Bengkui {
+        private String playerId;
+        private Integer option;
+    }
+
+    /** 董卓【暴虐】：是否进行判定 */
+    @Data
+    public static class Baonue {
+        private String playerId;
+        private Boolean active;
+    }
 }

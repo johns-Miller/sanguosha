@@ -260,6 +260,11 @@ final class PlayEngine {
                     : "杀只能指定 1 个目标（方天画戟用最后一张手牌时可指定至多 3 个）");
         }
 
+        // 太史慈【天义】：拼点没赢时本回合不能使用【杀】
+        if (p.hasSkill(Skill.TIANYI) && p.isTianyiFailed()) {
+            throw new IllegalArgumentException("【天义】拼点没赢，本回合不能使用【杀】");
+        }
+
         // 咆哮 / 诸葛连弩 / 悲愤 / 立牧：出杀无次数限制
         // 刘焉【立牧】：判定区有牌时，对攻击范围内的其他角色使用牌没有次数和距离限制
         boolean beifen = p.hasSkill(Skill.BEIFEN) && p.isBeifenFree();
@@ -271,7 +276,8 @@ final class PlayEngine {
         // 张绣【雄乱】：对其使用牌无距离和次数限制；界·魏延【奇谋】：本回合可多用 X 张【杀】
         boolean xiongluanFree = seats.stream().anyMatch(s ->
                 EngineUtils.isXiongluanTarget(g, p, g.playerAt(s)));
-        int extraSha = EngineUtils.qimouX(g, p);
+        int extraSha = EngineUtils.qimouX(g, p)
+                + (p.hasSkill(Skill.TIANYI) && p.isTianyiWin() ? 1 : 0);
         boolean infinite = weapon == CardType.ZHUGENU || p.hasSkill(Skill.PAOXIAO)
                 || beifen || limuFree || xingtuFree || xiongluanFree;
         if (!infinite && p.getShaUsed() >= 1 + extraSha) {
@@ -285,6 +291,8 @@ final class PlayEngine {
         // 武神：使用红桃【杀】无距离限制（包括红桃牌当【杀】、红桃【杀】/【火杀】本身）
         boolean wushenHeart = p.hasSkill(Skill.WUSHEN)
                 && materials.size() == 1 && materials.get(0).getSuit() == Suit.HEART;
+        // 太史慈【天义】拼点获胜：本回合使用【杀】无距离限制
+        boolean tianyiFree = p.hasSkill(Skill.TIANYI) && p.isTianyiWin();
 
         // 烈弓：出杀时可以指定「距离小于等于此【杀】点数」的角色（不受武器攻击范围限制）
         boolean liegong = p.hasSkill(Skill.LIEGONG) && materials.size() == 1;
@@ -299,7 +307,8 @@ final class PlayEngine {
                 throw new IllegalArgumentException("【" + t.getName() + "】不悔：不能成为【杀】的目标");
             }
             boolean liegongReach = liegong && EngineUtils.distance(g, p, t) <= liegongPoint;
-            if (!wushenHeart && !beifen && !liegongReach && !EngineUtils.inAttackRange(g, p, t)) {
+            if (!wushenHeart && !beifen && !liegongReach && !tianyiFree
+                    && !EngineUtils.inAttackRange(g, p, t)) {
                 throw new IllegalArgumentException("【" + t.getName() + "】不在攻击范围内：与其距离 "
                         + EngineUtils.distance(g, p, t) + "，当前武器【" + (p.getWeapon() == null ? "无武器" : p.getWeapon().getType().getCn())
                         + "】攻击范围 " + p.getWeaponRange()
@@ -564,10 +573,14 @@ final class PlayEngine {
                             jr.getShaBonus(), LeijiState.Kind.BAGUA))) {
                 return;
             }
-            // 无双：八卦阵只算 1 张【闪】，还要再补 1 张
-            if (target != null && target.isAlive() && source != null
-                    && source.hasSkill(Skill.WUSHUANG)) {
-                g.log("【无双】" + target.getName() + " 还需再打出 1 张【闪】");
+            // 无双 / 肉林：八卦阵只算 1 张【闪】，还要再补 1 张
+            boolean extraShan = target != null && target.isAlive() && source != null
+                    && (source.hasSkill(Skill.WUSHUANG)
+                        || (source.hasSkill(Skill.ROULIN) && "F".equals(target.getGender()))
+                        || (target.hasSkill(Skill.ROULIN) && "F".equals(source.getGender())));
+            if (extraShan) {
+                g.log("【" + (source.hasSkill(Skill.WUSHUANG) ? "无双" : "肉林") + "】"
+                        + target.getName() + " 还需再打出 1 张【闪】");
                 askShanCard(g, source, target, jr.getShaCard(), rest, jr.getShaType(),
                         jr.getShaBonus(), 1);
                 return;
@@ -594,7 +607,11 @@ final class PlayEngine {
         List<Integer> shanIds = respOptions(g, target, CardType.SHAN);
 
         boolean wushuang = source != null && source.hasSkill(Skill.WUSHUANG);
-        int each = wushuang ? 2 : 1;
+        // 董卓【肉林】：董卓对女性出杀，或女性对董卓出杀，目标需连续出 2 张闪
+        boolean roulin = source != null
+                && ((source.hasSkill(Skill.ROULIN) && "F".equals(target.getGender()))
+                    || (target.hasSkill(Skill.ROULIN) && "F".equals(source.getGender())));
+        int each = (wushuang || roulin) ? 2 : 1;
         int left = needShan > 0 ? Math.min(needShan, each) : each;
 
         Pending pd = new Pending();
@@ -610,7 +627,8 @@ final class PlayEngine {
         pd.setRespLeft(left);
         pd.setPrompt("【" + (source == null ? "?" : source.getName()) + "】对你使用【" + shaType.getCn() + "】"
                 + (shaBonus > 0 ? "（伤害 +" + shaBonus + "）" : "")
-                + (each > 1 ? "（【无双】：需连续打出 " + left + " 张【闪】）" : "")
+                + (each > 1 ? "（【" + (wushuang ? "无双" : "肉林") + "】：需连续打出 "
+                        + left + " 张【闪】）" : "")
                 + "，请出【闪】或放弃");
         g.setPending(pd);
         g.touch();
@@ -797,6 +815,26 @@ final class PlayEngine {
         juejingSettle(g);
     }
 
+    private static void doQuhu(Game g, Player p, List<Integer> cardIds, List<Integer> targets) {
+        if (cardIds == null || cardIds.size() != 1) {
+            throw new IllegalArgumentException("【驱虎】需要选择 1 张手牌拼点");
+        }
+        if (targets == null || targets.size() != 1) {
+            throw new IllegalArgumentException("【驱虎】需要选择 1 名角色");
+        }
+        FourGeneralsSkills.quhu(g, p.getSeat(), cardIds.get(0), targets.get(0));
+    }
+
+    private static void doTianyi(Game g, Player p, List<Integer> cardIds, List<Integer> targets) {
+        if (cardIds == null || cardIds.size() != 1) {
+            throw new IllegalArgumentException("【天义】需要选择 1 张手牌拼点");
+        }
+        if (targets == null || targets.size() != 1) {
+            throw new IllegalArgumentException("【天义】需要选择 1 名角色");
+        }
+        FourGeneralsSkills.tianyi(g, p.getSeat(), cardIds.get(0), targets.get(0));
+    }
+
     static void useSkillInternal(Game g, int seat, String skillName,
                                 List<Integer> cardIds, List<Integer> targets) {
         useSkillInternal(g, seat, skillName, cardIds, targets, null);
@@ -861,6 +899,11 @@ final class PlayEngine {
             case XIONGLUAN -> doXiongluan(g, p, targets);
             case QIMOU -> doQimou(g, p, amount);
             case RUXIAN -> doRuxian(g, p);
+            case QUHU -> doQuhu(g, p, cardIds, targets);
+            case TIANYI -> doTianyi(g, p, cardIds, targets);
+            case JIUCHI -> RebelSkills.jiuchi(g, p, cardIds, targets);
+            case SHUANGXIONG -> RebelSkills.shuangxiong(g, p, cardIds, targets);
+            case LIANHUAN -> FourGeneralsSkills.lianhuan(g, p, cardIds, targets);
             case QINGGUO -> throw new IllegalArgumentException("【倾国】在需要出【闪】时才能使用，无需主动发动");
             default -> throw new IllegalArgumentException("该技能暂不支持主动发动");
         }

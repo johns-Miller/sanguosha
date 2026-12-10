@@ -32,7 +32,9 @@ public final class RobotBrain {
             TIANXIANG, TIANXIANG_CHOICE, LVXIN_CHOICE, YAOWU,
             MULLIGAN, XIONGMU_START, XIONGMU_PUT, JIUFA_START, JIUFA_PICK,
             SHENSU, SHENSU_TARGET, JUSHOU, JUSHOU_CHOICE, JIEWEI, POJUN,
-            DUANMAI, FENJI, CONGJIAN, KUANGGU, QIMOU, SURRENDER
+            DUANMAI, FENJI, CONGJIAN, KUANGGU, QIMOU, SURRENDER,
+            GUHUO_ASK, QUHU_RESP, QUHU_DAMAGE, JIEMING, NIEYU, TIANYI_RESP,
+            SHUANGXIONG, BENGKUI, BAONUE
         }
 
         private final Kind kind;
@@ -171,6 +173,22 @@ public final class RobotBrain {
                 // 投降表决：targets 第一个元素 1 = 同意投降，0 = 反对
                 case SURRENDER -> GameEngine.surrenderVote(g, playerId,
                         targets != null && !targets.isEmpty() && targets.get(0) == 1);
+                case GUHUO_ASK -> FourGeneralsSkills.guhuoAsk(g, seat,
+                        targets == null || targets.isEmpty() || targets.get(0) == 1);
+                case QUHU_RESP -> FourGeneralsSkills.quhuResp(g, seat, cardId);
+                case QUHU_DAMAGE -> FourGeneralsSkills.quhuDamage(g, seat,
+                        targets == null || targets.isEmpty() ? null : targets.get(0));
+                case JIEMING -> FourGeneralsSkills.jieming(g, seat,
+                        targets == null || targets.isEmpty() ? null : targets.get(0));
+                case NIEYU -> FourGeneralsSkills.nieyu(g, seat,
+                        targets == null || targets.isEmpty() || targets.get(0) == 1);
+                case TIANYI_RESP -> FourGeneralsSkills.tianyiResp(g, seat, cardId);
+                case SHUANGXIONG -> RebelSkills.shuangxiong(g, seat,
+                        targets != null && !targets.isEmpty() && targets.get(0) == 1);
+                case BENGKUI -> RebelSkills.bengkui(g, seat,
+                        targets == null || targets.isEmpty() ? 2 : targets.get(0));
+                case BAONUE -> RebelSkills.baonue(g, seat,
+                        targets != null && !targets.isEmpty() && targets.get(0) == 1);
             }
         }
 
@@ -271,6 +289,60 @@ public final class RobotBrain {
     private static Move kuanggu(Player p, int option) {
         return new Move(Move.Kind.KUANGGU, p.getSeat(), p.getPlayerId(), null, null,
                 null, null, List.of(option));
+    }
+
+    /** 于吉【蛊惑】：是否质疑 */
+    private static Move guhuoAsk(Player p, boolean doubt) {
+        return new Move(Move.Kind.GUHUO_ASK, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, List.of(doubt ? 1 : 0));
+    }
+
+    /** 荀彧【驱虎】：被拼点出牌 */
+    private static Move quhuResp(Player p, Integer cardId) {
+        return new Move(Move.Kind.QUHU_RESP, p.getSeat(), p.getPlayerId(), null, null,
+                cardId, null, null);
+    }
+
+    /** 荀彧【驱虎】：选择伤害目标 */
+    private static Move quhuDamage(Player p, int seat) {
+        return new Move(Move.Kind.QUHU_DAMAGE, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, List.of(seat));
+    }
+
+    /** 荀彧【节命】：选择摸牌角色 */
+    private static Move jieming(Player p, int seat) {
+        return new Move(Move.Kind.JIEMING, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, List.of(seat));
+    }
+
+    /** 庞统【涅槃】：是否发动 */
+    private static Move nieyu(Player p, boolean use) {
+        return new Move(Move.Kind.NIEYU, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, List.of(use ? 1 : 0));
+    }
+
+    /** 太史慈【天义】：被拼点出牌 */
+    private static Move tianyiResp(Player p, Integer cardId) {
+        return new Move(Move.Kind.TIANYI_RESP, p.getSeat(), p.getPlayerId(), null, null,
+                cardId, null, null);
+    }
+
+    /** 颜良文丑【双雄】：是否放弃摸牌并判定 */
+    private static Move shuangxiong(Player p, boolean active) {
+        return new Move(Move.Kind.SHUANGXIONG, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, List.of(active ? 1 : 0));
+    }
+
+    /** 董卓【崩坏】：1=失去体力，2=减上限 */
+    private static Move bengkui(Player p, int option) {
+        return new Move(Move.Kind.BENGKUI, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, List.of(option));
+    }
+
+    /** 董卓【暴虐】：是否判定 */
+    private static Move baonue(Player p, boolean active) {
+        return new Move(Move.Kind.BAONUE, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, List.of(active ? 1 : 0));
     }
 
     /** 界·魏延【奇谋】：X 为失去的体力 */
@@ -999,6 +1071,57 @@ public final class RobotBrain {
                 // 电脑默认放弃解围的弃牌 + 移牌
                 return jiewei(who);
             }
+            if (pd.getType() == Pending.Type.SHUANGXIONG) {
+                // 手牌不是空的就赌一次判定，多一张牌且获得转化能力
+                return shuangxiong(who, !who.getHand().isEmpty());
+            }
+            if (pd.getType() == Pending.Type.BENGKUI) {
+                // 体力还够时优先减上限，避免当场进入濒死
+                return bengkui(who, who.getHp() > 1 ? 2 : 1);
+            }
+            if (pd.getType() == Pending.Type.BAONUE) {
+                return baonue(who, true);
+            }
+            if (pd.getType() == Pending.Type.GUHUO_ASK) {
+                // 电脑倾向质疑；即便质疑错也只是失去 1 点体力
+                return guhuoAsk(who, true);
+            }
+            if (pd.getType() == Pending.Type.QUHU_RESP
+                    || pd.getType() == Pending.Type.TIANYI_RESP) {
+                Card best = biggestPoint(who);
+                return pd.getType() == Pending.Type.QUHU_RESP
+                        ? quhuResp(who, best == null ? null : best.getId())
+                        : tianyiResp(who, best == null ? null : best.getId());
+            }
+            if (pd.getType() == Pending.Type.QUHU_DAMAGE) {
+                List<Player> seats = pd.getSeatOptions().stream().map(g::playerAt)
+                        .filter(x -> x != null && x.isAlive()).collect(Collectors.toList());
+                List<Player> enemies = seats.stream()
+                        .filter(x -> RoleRead.of(g, who).isEnemy(g, x)).collect(Collectors.toList());
+                Player t = weakest(enemies.isEmpty() ? seats : enemies);
+                return t == null ? null : quhuDamage(who, t.getSeat());
+            }
+            if (pd.getType() == Pending.Type.JIEMING) {
+                // 优先给自己补到上限，否则给手牌最少的队友
+                int target = who.getSeat();
+                int need = Math.min(5, who.getMaxHp()) - who.getHand().size();
+                if (need <= 0) {
+                    Player best = null;
+                    for (Integer s : pd.getSeatOptions()) {
+                        Player p2 = g.playerAt(s);
+                        if (p2 == null || !p2.isAlive() || RoleRead.of(g, who).isEnemy(g, p2)) continue;
+                        int miss = Math.min(5, p2.getMaxHp()) - p2.getHand().size();
+                        if (miss > 0 && (best == null || miss > Math.min(5, best.getMaxHp()) - best.getHand().size())) {
+                            best = p2;
+                        }
+                    }
+                    if (best != null) target = best.getSeat();
+                }
+                return jieming(who, target);
+            }
+            if (pd.getType() == Pending.Type.NIEYU) {
+                return nieyu(who, true);
+            }
             return respondTo(g, who, pd, RoleRead.of(g, who));
         }
 
@@ -1137,6 +1260,35 @@ public final class RobotBrain {
             }
             if (pd.getType() == Pending.Type.JIEWEI) {
                 return jiewei(who);
+            }
+            if (pd.getType() == Pending.Type.SHUANGXIONG) {
+                return shuangxiong(who, false);
+            }
+            if (pd.getType() == Pending.Type.BENGKUI) {
+                return bengkui(who, who.getHp() > 1 ? 2 : 1);
+            }
+            if (pd.getType() == Pending.Type.BAONUE) {
+                return baonue(who, true);
+            }
+            if (pd.getType() == Pending.Type.GUHUO_ASK) {
+                return guhuoAsk(who, false);
+            }
+            if (pd.getType() == Pending.Type.QUHU_RESP) {
+                Card c = biggestPoint(who);
+                return quhuResp(who, c == null ? null : c.getId());
+            }
+            if (pd.getType() == Pending.Type.TIANYI_RESP) {
+                Card c = biggestPoint(who);
+                return tianyiResp(who, c == null ? null : c.getId());
+            }
+            if (pd.getType() == Pending.Type.QUHU_DAMAGE) {
+                return pd.getSeatOptions().isEmpty() ? null : quhuDamage(who, pd.getSeatOptions().get(0));
+            }
+            if (pd.getType() == Pending.Type.JIEMING) {
+                return jieming(who, who.getSeat());
+            }
+            if (pd.getType() == Pending.Type.NIEYU) {
+                return nieyu(who, true);
             }
             if (pd.getType() == Pending.Type.POJUN) {
                 // 兜底不发动，保证【杀】继续结算

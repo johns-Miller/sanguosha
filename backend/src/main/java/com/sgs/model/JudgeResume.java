@@ -27,7 +27,11 @@ public class JudgeResume {
         /** 张角【雷击】：判定后按花色造成伤害 / 回复，再续跑原来的杀或群体锦囊流程 */
         LEIJI,
         /** 甄姬【洛神】：准备阶段的连续判定，黑色收牌继续判，红色结束 */
-        LUOSHEN
+        LUOSHEN,
+        /** 颜良文丑【双雄】：摸牌阶段判定，生效后获得判定牌 */
+        SHUANGXIONG,
+        /** 董卓【暴虐】：其他群势力造成伤害后判定，黑桃令董卓回复 1 点体力 */
+        BAONUE
     }
 
     private Kind kind;

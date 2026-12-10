@@ -120,6 +120,12 @@ public class Game {
     private java.util.List<CongjianCtx> congjianQueue = new java.util.ArrayList<>();
     /** 界·魏延【狂骨】：待询问的「回复体力或摸牌」上下文队列（每 1 点伤害一条） */
     private java.util.List<KuangguCtx> kuangguQueue = new java.util.ArrayList<>();
+    /** 荀彧【节命】：待询问的持有者座位队列（每受到 1 点伤害一条） */
+    private java.util.List<Integer> jiemingQueue = new java.util.ArrayList<>();
+    /** 董卓【暴虐】：其他群势力角色造成伤害后，待询问是否判定的上下文队列 */
+    private java.util.List<BaonueCtx> baonueQueue = new java.util.ArrayList<>();
+    /** 董卓【崩坏】：失去体力进入濒死后，等待救回 / 阵亡结算结束再继续结束阶段 */
+    private int bengkuiResumeSeat = -1;
     /** 【从谏】询问结束后是否还要继续开这一张锦囊的无懈询问 */
     private boolean congjianAwaitingNullify = false;
 

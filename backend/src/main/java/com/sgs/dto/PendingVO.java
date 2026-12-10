@@ -22,6 +22,8 @@ public class PendingVO {
     private List<Integer> starOptions = new ArrayList<>();
     /** 仅向本次询问的响应者展示：涉猎亮出的牌堆顶牌、攻心看到的手牌 */
     private List<CardVO> revealedCards = new ArrayList<>();
+    /** 于吉【蛊惑】声明的牌名（CardType 枚举名） */
+    private String declaredType;
     private int sourceSeat;
     private int targetSeat;
     private boolean yours;

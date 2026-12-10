@@ -46,7 +46,8 @@ public final class GameEngine {
             "黄盖", "甄姬", "甘宁", "吕蒙", "魏延",
             "曹操", "司马懿", "夏侯惇", "夏侯渊", "华佗", "郭嘉", "许褚", "祝融", "张辽", "陆逊",
             "周瑜", "张角", "吕布", "黄忠", "华雄", "刘焉", "曹仁", "裴秀",
-            "周泰", "典韦", "张绣", "界·魏延"
+            "周泰", "典韦", "张绣", "界·魏延",
+            "于吉", "荀彧", "庞统", "太史慈", "颜良文丑", "董卓"
     };
     static final Set<String> FEMALE =
             Set.of("黄月英", "貂蝉", "孙尚香", "大乔", "小乔", "甄姬", "乐·蔡文姬", "祝融");
@@ -86,7 +87,7 @@ public final class GameEngine {
             JIE_XUSHENG, 0.50,
             YAO_ZHOUTAI, 0.10);
 
-    /** 自由模式可选的全部武将：39 名常规 + 11 名稀有（顺序即前端选将网格的展示顺序） */
+    /** 自由模式可选的全部武将：45 名常规 + 11 名稀有（顺序即前端选将网格的展示顺序） */
     public static final List<String> ALL_GENERALS;
 
     static {
@@ -192,6 +193,57 @@ public final class GameEngine {
         NewGeneralSkills.pojun(g, seat, cardIds);
     }
 
+    // ==================== 对外门面：于吉 / 荀彧 / 庞统 / 太史慈 ====================
+
+    public static void guhuo(Game g, int seat, Integer cardId, String declaredType,
+                             Integer questionSeat, List<Integer> targets) {
+        FourGeneralsSkills.guhuo(g, seat, cardId, declaredType, questionSeat, targets);
+    }
+
+    public static void guhuoAsk(Game g, int seat, boolean doubt) {
+        FourGeneralsSkills.guhuoAsk(g, seat, doubt);
+    }
+
+    public static void quhu(Game g, int seat, Integer cardId, Integer targetSeat) {
+        FourGeneralsSkills.quhu(g, seat, cardId, targetSeat);
+    }
+
+    public static void quhuResp(Game g, int seat, Integer cardId) {
+        FourGeneralsSkills.quhuResp(g, seat, cardId);
+    }
+
+    public static void quhuDamage(Game g, int seat, Integer targetSeat) {
+        FourGeneralsSkills.quhuDamage(g, seat, targetSeat);
+    }
+
+    public static void jieming(Game g, int seat, Integer targetSeat) {
+        FourGeneralsSkills.jieming(g, seat, targetSeat);
+    }
+
+    public static void nieyu(Game g, int seat, boolean use) {
+        FourGeneralsSkills.nieyu(g, seat, use);
+    }
+
+    public static void tianyi(Game g, int seat, Integer cardId, Integer targetSeat) {
+        FourGeneralsSkills.tianyi(g, seat, cardId, targetSeat);
+    }
+
+    public static void tianyiResp(Game g, int seat, Integer cardId) {
+        FourGeneralsSkills.tianyiResp(g, seat, cardId);
+    }
+
+    public static void shuangxiong(Game g, int seat, boolean active) {
+        RebelSkills.shuangxiong(g, seat, active);
+    }
+
+    public static void bengkui(Game g, int seat, int option) {
+        RebelSkills.bengkui(g, seat, option);
+    }
+
+    public static void baonue(Game g, int seat, boolean active) {
+        RebelSkills.baonue(g, seat, active);
+    }
+
     // ==================== 对外门面：伤害 / 胜负（兼容旧调用） ====================
 
     public static void damage(Game g, Player target, int amount, Player source,
@@ -281,6 +333,18 @@ public final class GameEngine {
         p.setSkipDiscard(false);
         p.setShensuSkipPlay(false);
         p.setSkillUsed(false);
+        // 于吉 / 荀彧 / 太史慈 / 庞统：出牌阶段限一次与天义本回合状态
+        p.setGuhuoUsed(false);
+        p.setQuhuUsed(false);
+        p.setTianyiUsed(false);
+        p.setTianyiWin(false);
+        p.setTianyiFailed(false);
+        p.setLianhuanUsed(false);
+        // 颜良文丑【双雄】 / 董卓【崩坏】的回合内状态
+        p.setShuangxiongActive(false);
+        p.setShuangxiongRed(false);
+        p.setShuangxiongUsed(false);
+        p.setBengkuiDone(false);
         // 神速 / 解围的回合内状态不能带到新回合
         g.setShensuActive(false);
         g.setShensuRemaining(0);
@@ -587,8 +651,13 @@ public final class GameEngine {
         endPhaseAfterJushou(g, p);
     }
 
-    /** 据守结算完（或没发动）后继续结束阶段：闭月 → 狂风 / 大雾 → 下一回合 */
+    /** 据守结算完（或没发动）后继续结束阶段：崩坏 → 闭月 → 狂风 / 大雾 → 下一回合 */
     static void endPhaseAfterJushou(Game g, Player p) {
+        if (p != null && p.isAlive() && p.hasSkill(Skill.BENGKUI)
+                && !p.isBengkuiDone() && RebelSkills.hasLowerHp(g, p)) {
+            RebelSkills.startBengkui(g, p);
+            return;
+        }
         if (p != null && p.isAlive() && p.hasSkill(Skill.BIYUE)) {
             drawCards(g, p, 1);
             g.log("【闭月】" + p.getName() + " 回合结束，摸 1 张牌");
@@ -601,6 +670,17 @@ public final class GameEngine {
             return;
         }
         nextTurn(g);
+    }
+
+    /** 【崩坏】失去体力进入濒死后，救回或阵亡处理完继续结束阶段 */
+    static void resumeBengkui(Game g) {
+        int seat = g.getBengkuiResumeSeat();
+        if (seat < 0) return;
+        g.setBengkuiResumeSeat(-1);
+        Player p = g.playerAt(seat);
+        if (p != null && p.isAlive() && p.getHp() > 0 && g.isPlaying()) {
+            endPhaseAfterJushou(g, p);
+        }
     }
 
     /** 神·诸葛亮结束阶段：玩家选择不发动 / 发动完技能后结束回合 */

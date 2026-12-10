@@ -1,5 +1,6 @@
 package com.sgs.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
 
 import java.util.ArrayList;
@@ -111,7 +112,25 @@ public class Pending {
         /** 张绣【从谏】：是否交给另一名目标一张牌 */
         CONGJIAN,
         /** 界·魏延【狂骨】：回复 1 点体力或摸一张牌 */
-        KUANGGU
+        KUANGGU,
+        /** 于吉【蛊惑】：令一名其他角色选择是否质疑 */
+        GUHUO_ASK,
+        /** 荀彧【驱虎】：被拼点的角色选择拼点牌 */
+        QUHU_RESP,
+        /** 荀彧【驱虎】：拼点赢后，为伤害来源选择攻击范围内的角色 */
+        QUHU_DAMAGE,
+        /** 荀彧【节命】：选择一名角色将手牌摸至其体力上限（至多 5） */
+        JIEMING,
+        /** 庞统【涅槃】：濒死时是否发动限定技 */
+        NIEYU,
+        /** 太史慈【天义】：被拼点的角色选择拼点牌 */
+        TIANYI_RESP,
+        /** 颜良文丑【双雄】：摸牌阶段是否放弃摸牌并进行判定 */
+        SHUANGXIONG,
+        /** 董卓【崩坏】：结束阶段选择失去 1 点体力或减 1 点体力上限 */
+        BENGKUI,
+        /** 董卓【暴虐】：其他群势力角色造成伤害后，是否进行判定 */
+        BAONUE
     }
 
     /** 询问窗口序号：每新开一次询问自增一次，前端用它区分「同类型同座位」的两次询问 */
@@ -147,6 +166,11 @@ public class Pending {
     private int queueIndex = 0;
     /** 当前可出的牌 id（前端高亮） */
     private List<Integer> options = new ArrayList<>();
+    /** 【蛊惑】：扣置的牌 id（不能通过 sourceCard 暴露给质疑者） */
+    @JsonIgnore
+    private int hiddenCardId = -1;
+    /** 【蛊惑】：声明的牌名（CardType.name()） */
+    private String declaredType;
 
     /** 判定类询问的原因（如「雷击」「闪电」），供电脑决策使用 */
     private String judgeReason;

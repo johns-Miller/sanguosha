@@ -124,15 +124,15 @@ POST /api/game/rooms/{roomId}/choose
 { "playerId": "p_abc123", "general": "关羽" }
 ```
 
-- 开局时每名玩家会分到 **3 个随机候选武将**，39 名常规武将的池子全局共享、互不重复（5 人局共发出 15 个）；11 位稀有武将（5 位神将、乐·蔡文姬、卧龙诸葛 15%、神·姜维 1%、武·陆逊 1%、界·徐盛 50%、妖·周泰 10%，其余 5%）各自独立掷概率，命中后顶替普通候选位，因此候选里可能出现稀有武将
+- 开局时每名玩家会分到 **3 个随机候选武将**，45 名常规武将的池子全局共享、互不重复（5 人局共发出 15 个）；11 位稀有武将（5 位神将、乐·蔡文姬、卧龙诸葛 15%、神·姜维 1%、武·陆逊 1%、界·徐盛 50%、妖·周泰 10%，其余 5%）各自独立掷概率，命中后顶替普通候选位，因此候选里可能出现稀有武将
 - **武将池**由建房参数 `generalPool` 决定（见 §1 创建房间），只影响候选怎么随机，身份、体力、技能结算一概不变：
   | 池 | 候选来源 |
   |---|---|
-  | `CLASSIC` 经典（默认） | 39 常规 + 11 稀有按概率混入 |
-  | `STANDARD` 标准 | 只有 39 常规，**不会**出现神 / 乐 / 界 / 妖 |
+  | `CLASSIC` 经典（默认） | 45 常规 + 11 稀有按概率混入 |
+  | `STANDARD` 标准 | 只有 45 常规，**不会**出现神 / 乐 / 界 / 妖 |
   | `GODS` 诸神之战 | 只有 11 稀有，**等概率**随机、不做概率检定；每人独立抽自己的 3 个（同一人不重复，不同人之间可能撞将） |
 - **整组重随一次**（见 4.1.1）：选将阶段每人有 1 次机会把当前 3 个候选整组换掉；**上一批会保留在 `candidatesOld` 里仍然可以选**，所以重随不会丢牌
-- 自由模式（`freeMode=true`）下候选改为**全部 50 名武将**（39 常规 + 11 稀有），不再掷稀有概率；`/choose` 可传任意武将名，也允许不同玩家选同一个武将，且在自己未定稿前可以重复调用改选
+- 自由模式（`freeMode=true`）下候选改为**全部 56 名武将**（45 常规 + 11 稀有），不再掷稀有概率；`/choose` 可传任意武将名，也允许不同玩家选同一个武将，且在自己未定稿前可以重复调用改选
 - `general` 必须是自己的候选之一（当前批 `candidates` 或重随前的 `candidatesOld`）；全部玩家选完前可以重复调用改选，也可以先调用 `/unchoose` 清空后重选
 - 全部玩家选完后，房间自动从 `CHOOSING` 变为 `PLAYING`，发 4 张起始手牌并进入主公回合
 - 候选武将只有本人能看到：`players[i].candidates`（含技能名、技能描述、性别、**体力上限 `hp`**），其他玩家该字段为空
@@ -361,7 +361,7 @@ GET /api/game/rooms/{roomId}/state?playerId=p_abc123
 | `players[].chained` | 是否处于【铁索连环】横置状态；横置者受到火 / 雷属性伤害会把伤害传导给其他横置角色并解锁 |
 | `players[].flipped` | 翻面：`true` = 背面朝上，下次回合开始会翻回正面并跳过该回合；曹仁【解围】在翻回正面时触发 |
 | `players[].damageDealt/damageTaken/kills` | 战况统计：造成伤害 / 承受伤害 / 击杀数 |
-| `players[].skills` | 该武将的全部技能，元素为 `{ name, cn, desc, kind }`（`kind` = `ACTIVE` / `CONVERT` / `PASSIVE`）。普通武将通常有 1 个，孙尚香（枭姬 + 结姻）、貂蝉（离间 + 闭月）、神·赵云（绝境 + 龙魂）、曹仁（据守 + 解围）有 2 个；`skill / skillCn / skillDesc / skillKind` 仍然保留，指向可主动发动的那个技能 |
+| `players[].skills` | 该武将的全部技能，元素为 `{ name, cn, desc, kind }`（`kind` = `ACTIVE` / `CONVERT` / `PASSIVE`）。普通武将通常有 1 个，孙尚香（枭姬 + 结姻）、貂蝉（离间 + 闭月）、神·赵云（绝境 + 龙魂）、曹仁（据守 + 解围）、荀彧（驱虎 + 节命）、庞统（连环 + 涅槃）有 2 个，董卓有 4 个（酒池 / 肉林 / 崩坏 / 暴虐）；`skill / skillCn / skillDesc / skillKind` 仍然保留，指向可主动发动的那个技能 |
 | `players[].gender` | 武将性别，公开信息：`M` 男 / `F` 女（孙尚香【结姻】需要选择男性角色） |
 | `players[].generalDesc` | 武将称号（前端「详情」悬浮），没有资料时为空串 |
 | `players[].candidates[].skills` | 候选武将的技能列表，结构同 `players[].skills` |
@@ -419,6 +419,12 @@ GET /api/game/rooms/{roomId}/state?playerId=p_abc123
 | `FENJI` | 周泰【奋激】：某角色手牌被其他角色弃置 / 获得后，询问是否失去 1 点体力令其摸两张（`targetSeat` 为受益角色，`sourceSeat` 为造成失去的角色） | `/fenji`；`active=true/false` |
 | `CONGJIAN` | 张绣【从谏】：成为多目标锦囊的目标后，`options` 为可交出的手牌 + 装备牌 id，`seatOptions` 为其他目标座位 | `/congjian`；`cardId` + `targetSeat`，两者都为空表示不发动 |
 | `KUANGGU` | 界·魏延【狂骨】：对距离 1 以内角色造成 1 点伤害后，`options` 为 `[1,2]`（满血时只有 `[2]`） | `/kuanggu`；`option=1` 回复体力，`option=2` 摸牌 |
+| `GUHUO_ASK` | 于吉【蛊惑】：已扣置一张手牌并声明牌名，询问一名其他角色是否质疑（`sourceSeat` 为于吉，`hiddenCardId` 为扣置牌，`declaredType` 为声明牌名，`seatOptions` 为此牌目标） | `/guhuo-ask`；`doubt=true` 质疑 / `false` 不质疑 |
+| `QUHU_RESP` | 荀彧【驱虎】：被拼点角色选择拼点牌（`sourceSeat` 为荀彧，`targetSeat` 为荀彧，`revealedCards` 为荀彧亮出的牌，`options` 为目标手牌） | `/quhu-resp`；`cardId` |
+| `QUHU_DAMAGE` | 荀彧【驱虎】：拼点赢后选择伤害目标（`sourceSeat` 为被拼点角色，`seatOptions` 为其攻击范围内角色） | `/quhu-damage`；`targetSeat` |
+| `JIEMING` | 荀彧【节命】：选择一名角色摸至其体力上限（至多 5 张，`targetSeat` 为荀彧自己，`seatOptions` 为合法角色） | `/jieming`；`targetSeat=null` 放弃 |
+| `NIEYU` | 庞统【涅槃】：濒死时询问是否发动限定技（`seat` 为庞统，`sourceSeat` 为伤害来源） | `/nieyu`；`use=true/false` |
+| `TIANYI_RESP` | 太史慈【天义】：被拼点角色选择拼点牌（`sourceSeat` 为太史慈，`targetSeat` 为太史慈，`revealedCards` 为太史慈亮出的牌，`options` 为目标手牌） | `/tianyi-resp`；`cardId` |
 | `XIONGMU_START` | 武·陆逊【雄幕】：每轮开始时询问是否发动（`options=[1,0]`） | `/xiongm-start`；`active=true/false` |
 | `XIONGMU_PUT` | 武·陆逊【雄幕】：选择任意张手牌随机置入牌堆（`options` 为手牌 id，`minNeed=0`） | `/xiongm-put`；`cardIds=[]` 跳过 |
 | `JIUFA_START` | 神·姜维【九伐】：已凑满 9 个不同牌名，询问是否亮出牌堆顶九张（`options=[1,0]`） | `/jiufa-start`；`active=true/false` |
@@ -834,13 +840,13 @@ POST /api/game/rooms/{roomId}/skill
 }
 ```
 
-- `skill`：技能枚举名，目前可主动发动的有 `RENDE`（仁德）、`ZHIENG`（制衡）、`LIJIAN`（离间）、`JIEYIN`（结姻）、`WUSHENG`（武圣）、`GUOSE`（国色）、`LONGDAN`（龙胆）、`KUROU`（苦肉）、`QIXI`（奇袭）、`WUSHEN`（武神）、`KUANGFENG`（狂风）、`DAWU`（大雾）、`GONGXIN`（攻心）、`QINGNANG`（青囊）、`LVXIN`（滤心，见 10.2.21）、`LIMU`（立牧，见 10.2.25）、`PINGXIANG`（平襄）、`RUXIAN`（儒贤）、`HUOJI`（火计）、`QIANGXI`（强袭，见 9.2.7）、`XIONGLUAN`（雄乱）、`QIMOU`（奇谋，需额外传 `amount` 作为 X）
+- `skill`：技能枚举名，目前可主动发动的有 `RENDE`（仁德）、`ZHIENG`（制衡）、`LIJIAN`（离间）、`JIEYIN`（结姻）、`WUSHENG`（武圣）、`GUOSE`（国色）、`LONGDAN`（龙胆）、`KUROU`（苦肉）、`QIXI`（奇袭）、`WUSHEN`（武神）、`KUANGFENG`（狂风）、`DAWU`（大雾）、`GONGXIN`（攻心）、`QINGNANG`（青囊）、`LVXIN`（滤心，见 10.2.21）、`LIMU`（立牧，见 10.2.25）、`LIANHUAN`（连环，见 10.2.29）、`PINGXIANG`（平襄）、`RUXIAN`（儒贤）、`HUOJI`（火计）、`QIANGXI`（强袭，见 9.2.7）、`XIONGLUAN`（雄乱）、`QIMOU`（奇谋，需额外传 `amount` 作为 X）、`JIUCHI`（酒池，见 10.2.32）、`SHUANGXIONG`（双雄转化，见 10.2.32）
 - `KUROU` 不需要选牌和选目标，`cardIds` / `targets` 传空数组；`QIXI` 需 1 张黑色手牌 + 1 个目标
 - `QINGGUO`（倾国）是纯响应技能，不需要主动发动：甄姬手牌里的黑牌会自动进入「需要出【闪】」的 `pending.options`，调本接口会返回提示
 - `BIYUE`（闭月）、`JIANXIONG`（奸雄）、`FANKUI`（反馈）、`HONGYAN`（红颜）、`QICAI`（奇才）、`GUICAI`（鬼才）是自动触发 / 锁定技能，不需要也不允许调用本接口；`GANGLIE`（刚烈）改用 `/ganglie` 与 `/ganglie-choice` 两个接口（见 10.2.10）；`LIANYING`（连营）改用 `/lianying`（见 10.2.11）；`GUANXING`（观星）改用 `/guanxing`（见 10.2.17）；`LIULI`（流离）改用 `/liuli`（见 10.2.18）；`LUOSHEN`（洛神）由后端自动结算，不产生询问；`TIANXIANG`（天香）改用 `/tianxiang` 与 `/tianxiang-choice` 两个接口（见 10.2.19 / 10.2.20）
 - `cardIds`：参与技能的手牌；`RENDE` / `ZHIENG` 可传多张，`JIEYIN` 固定传 2 张，其余通常只能 1 张；`XIONGLUAN` / `QIMOU` 传空数组
 - `amount`：【奇谋】专用，失去的体力 X（1 到当前体力）；其他技能可省略
-- `targets`：`RENDE` 1 人、`LIJIAN` 2 人（必须都是男性）、`JIEYIN` 1 人（必须已受伤的男性）、`QINGNANG` 1 人（必须已受伤，**可以选自己**，座位号传自己的座位即可）、`LVXIN` 1 人（必须是其他角色）、`LIMU` 不传（只能对自己使用，见 10.2.25）、`PINGXIANG` 1 名其他角色、`RUXIAN` 不传、`HUOJI` 1 名有手牌的其他角色、`WUSHENG` / `GUOSE` / `LONGDAN` / `GONGXIN` / `QIANGXI` 1 人、`ZHIENG` 不传
+- `targets`：`RENDE` 1 人、`LIJIAN` 2 人（必须都是男性）、`JIEYIN` 1 人（必须已受伤的男性）、`QINGNANG` 1 人（必须已受伤，**可以选自己**，座位号传自己的座位即可）、`LVXIN` 1 人（必须是其他角色）、`LIMU` 不传（只能对自己使用，见 10.2.25）、`LIANHUAN` 0-2 人（空数组为重铸）、`PINGXIANG` 1 名其他角色、`RUXIAN` 不传、`HUOJI` 1 名有手牌的其他角色、`WUSHENG` / `GUOSE` / `LONGDAN` / `GONGXIN` / `QIANGXI` 1 人、`ZHIENG` 不传
 - `ZHIENG`（制衡）把**全部手牌**都弃置时，摸牌数为弃置张数 + 1，日志会注明额外摸的那 1 张
 - 只有轮到自己、处于出牌阶段、没有待响应时才能调用
 - `RENDE` / `ZHIENG` / `LIJIAN` / `JIEYIN` / `GONGXIN` / `QINGNANG` / `LVXIN` 每回合只能发动一次（`LIMU` 不限次数，但判定区已有【乐不思蜀】时不能再次发动），重复调用返回「本回合已发动过」
@@ -1444,6 +1450,197 @@ POST /api/game/rooms/{roomId}/skill
 - 判定区已经有【乐不思蜀】时不能再发动（返回 400）；【立牧】不占 `skillUsed`，本回合发动过一次、判定区的【乐不思蜀】被拆掉后仍可再次发动
 - 【图射】是锁定技：使用非装备牌指定目标后，若手里没有基本牌，自动摸 X 张（X = 此牌目标数），无需接口调用
 - 【立牧】的第二个效果同样自动生效：判定区有牌时出【杀】不受次数限制，对**攻击范围内**的其他角色用牌不受距离限制（例如攻击范围 2 的武器可以顺手牵羊距离 2 的目标）
+
+### 10.2.26 于吉【蛊惑】：扣置手牌并声明牌名
+
+```
+POST /api/game/rooms/{roomId}/guhuo
+```
+
+```json
+{ "playerId": "p_abc123", "cardId": 85, "declaredType": "WUZHONG",
+  "questionSeat": 1, "targets": [] }
+```
+
+仅当轮到于吉出牌阶段、`guhuoUsed=false` 时调用：
+
+- `cardId`：一张手牌；`declaredType` 为 `CardType` 枚举名（如 `SHA` / `HUOSHA` / `TAO` / `WUZHONG`）
+- 不能声明【闪】【酒】、延时锦囊或【无懈可击】
+- `targets` 按声明牌的正常目标规则校验：杀/桃/决斗/过河/顺手/借刀/火攻/铁索等；无需目标的锦囊传 `[]`
+- `questionSeat`：一名其他存活角色，且没有「缠怨」标记
+- 扣置的牌仍留在于吉手里，但不可被响应；质疑者由 `/guhuo-ask` 决定：
+
+```
+POST /api/game/rooms/{roomId}/guhuo-ask
+```
+
+```json
+{ "playerId": "p_abc123", "doubt": true }
+```
+
+- 无人质疑：按声明牌正常结算
+- 质疑且声明为真：质疑者获得「缠怨」（不能质疑蛊惑；体力为 1 时其其他技能无效），此牌继续结算
+- 质疑且声明为假：此牌作废
+- 蛊惑牌结算时沿用正常牌的响应链（【杀】可被【闪】响应、锦囊可被【无懈】响应）
+
+### 10.2.27 荀彧【驱虎】：拼点并转移伤害
+
+```
+POST /api/game/rooms/{roomId}/quhu
+```
+
+```json
+{ "playerId": "p_abc123", "cardId": 37, "targetSeat": 2 }
+```
+
+- 目标必须是体力值严格大于荀彧的其他存活角色，且手里有牌
+- `cardId` 为荀彧的拼点手牌；目标在 `pending.type=QUHU_RESP` 时通过 `/quhu-resp` 选牌：
+
+```
+POST /api/game/rooms/{roomId}/quhu-resp
+```
+
+```json
+{ "playerId": "p_target", "cardId": 51 }
+```
+
+- 双方拼点牌进入弃牌堆；荀彧赢时进入 `pending.type=QUHU_DAMAGE`，选择一个目标攻击范围内的角色（可以是荀彧或目标自己）：
+
+```
+POST /api/game/rooms/{roomId}/quhu-damage
+```
+
+```json
+{ "playerId": "p_abc123", "targetSeat": 3 }
+```
+
+- 由被拼点角色对该目标造成 1 点伤害；荀彧没赢（含平局）则由被拼点角色对荀彧造成 1 点伤害
+- 伤害结算后会继续处理【节命】等伤害后技能
+
+### 10.2.28 荀彧【节命】：摸至体力上限
+
+```
+POST /api/game/rooms/{roomId}/jieming
+```
+
+```json
+{ "playerId": "p_abc123", "targetSeat": 0 }
+```
+
+- 仅当 `pending.type=JIEMING` 时调用；`seatOptions` 为所有手牌数小于 `min(5, 体力上限)` 的存活角色（含荀彧）
+- 目标摸牌至 `min(5, maxHp)`；`targetSeat=null` 表示放弃
+- 每受到 1 点伤害排一次队，一次伤害结算完成后依次询问；没有合法目标时不弹窗
+
+### 10.2.29 庞统【连环】：梅花当铁索 / 重铸
+
+```
+POST /api/game/rooms/{roomId}/skill
+```
+
+```json
+{ "playerId": "p_abc123", "skill": "LIANHUAN", "cardIds": [132], "targets": [0, 1] }
+```
+
+- `cardIds` 必须是 1 张梅花手牌
+- `targets` 为 1-2 名角色：当作【铁索连环】使用，横置或重置目标
+- `targets=[]`：重铸，弃置此牌并摸 1 张
+- 与普通【铁索连环】共用无懈、传导和重铸逻辑
+
+### 10.2.30 庞统【涅槃】：濒死限定技
+
+```
+POST /api/game/rooms/{roomId}/nieyu
+```
+
+```json
+{ "playerId": "p_abc123", "use": true }
+```
+
+- 仅当 `pending.type=NIEYU` 时调用；庞统每次濒死都会先于求桃询问
+- `use=true`：弃置手牌、装备区、判定区和粮，复原武将牌（翻回正面并重置横置），摸 3 张，体力回复至 3（不超过上限）；本局不能再发动
+- `use=false`：进入正常求桃；若放弃后阵亡，本局也不能再发动
+- 涅槃回复后不会再次询问求桃
+
+### 10.2.31 太史慈【天义】：拼点强化杀
+
+```
+POST /api/game/rooms/{roomId}/tianyi
+```
+
+```json
+{ "playerId": "p_abc123", "cardId": 37, "targetSeat": 2 }
+```
+
+- 目标为另一名有手牌的存活角色；目标通过 `/tianyi-resp` 选拼点牌：
+
+```
+POST /api/game/rooms/{roomId}/tianyi-resp
+```
+
+```json
+{ "playerId": "p_target", "cardId": 51 }
+```
+
+- 太史慈赢：本回合使用【杀】无距离限制，且【杀】使用次数上限 +1（可与【酒】、方天画戟叠加）
+- 没赢（含平局）：本回合不能再使用【杀】
+- 双方拼点牌进入弃牌堆；`tianyiUsed` 每出牌阶段限一次
+
+### 10.2.32 颜良文丑【双雄】/ 董卓【酒池】
+
+摸牌阶段开始时，服务器下发 `Pending.Type.SHUANGXIONG`：
+
+```
+POST /api/game/rooms/{roomId}/shuangxiong
+```
+
+```json
+{ "playerId": "p_abc123", "active": true }
+```
+
+- `active=true`：放弃摸牌并进行判定；判定牌生效后加入手牌（不进入弃牌堆），记录判定牌颜色，本回合可将颜色不同的手牌当【决斗】。
+- `active=false`：正常摸 2 张牌。
+- 判定阶段仍可被【鬼道】/【鬼才】改判；改判后的牌才是最终颜色来源。
+- 出牌阶段把颜色不同的手牌当【决斗】：
+
+```
+POST /api/game/rooms/{roomId}/skill
+{ "playerId": "p_abc123", "skill": "SHUANGXIONG", "cardIds": [手牌id], "targets": [目标座位] }
+```
+
+- 只能在本回合已经发动过双雄、且目标合法时使用；牌的颜色必须与判定牌不同，转换后按【决斗】结算。
+- 【酒池】同样走 `/skill`：`skill=JIUCHI`，`cardIds` 必须是 1 张黑桃手牌，`targets` 为空；按【酒】结算。
+
+### 10.2.33 董卓【崩坏】
+
+结束阶段若有体力值严格小于董卓的存活角色，服务器下发 `Pending.Type.BENGKUI`，`options=[1,2]`：
+
+```
+POST /api/game/rooms/{roomId}/bengkui
+```
+
+```json
+{ "playerId": "p_abc123", "option": 2 }
+```
+
+- `option=1`：失去 1 点体力；可进入濒死，救回后继续结束阶段，未救回则死亡并结束其回合。
+- `option=2`：减 1 点体力上限（最低 1），当前体力若超过新上限则压低到新上限。
+- 每回合只询问一次；没有更小体力角色时不产生该 `Pending`。
+
+### 10.2.34 董卓【暴虐】（主公技）
+
+其他群势力角色造成伤害后，若董卓是主公且存活，服务器下发 `Pending.Type.BAONUE`：
+
+```
+POST /api/game/rooms/{roomId}/baonue
+```
+
+```json
+{ "playerId": "p_source", "active": true }
+```
+
+- `active=true`：伤害来源进行判定；黑桃则董卓回复 1 点体力（已满血不回复），可被鬼道/鬼才改判。
+- `active=false`：不判定，直接继续后续结算。
+- 只有伤害来源能回应；同一伤害只入队一次，多个暴虐场景按队列依次结算。
 
 ---
 
