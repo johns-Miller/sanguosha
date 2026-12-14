@@ -100,6 +100,8 @@
             title="断脉待发：其下回合开始时生效">断脉·待发</span>
       <span v-if="player.starCount" class="pc-star"
             title="【星】：置于武将牌旁，可用于狂风 / 大雾与七星替换">★{{ player.starCount }}</span>
+      <span v-if="player.tianCount" class="pc-tian"
+            title="屯田【田】：置于武将牌上，你与其他角色的距离 -【田】数；获得【急袭】后可将一张【田】当【顺手牵羊】">田×{{ player.tianCount }}</span>
       <span v-if="player.nightmareMarks" class="pc-nightmare"
             title="梦魇标记：神·关羽死亡时，标记最多的角色进行判定">梦魇×{{ player.nightmareMarks }}</span>
       <span v-if="player.hujiaCount" class="pc-hujia"
@@ -526,6 +528,7 @@ const hasGear = computed(
   font-weight: 700;
 }
 .pc-star { background: #eef4ff; border: 1px solid #9db8e8; color: #1d4f91; }
+.pc-tian { background: #f0f7ea; border: 1px solid #8fb56a; color: #3f6b1f; }
 .pc-pojun { background: #fff4e5; border: 1px solid #d9a55b; color: #8a4b00; }
 .pc-chuang { background: #f7f2e8; border: 1px solid #b9a06a; color: #6b4d12; }
 .pc-duanmai { background: #f5ebfa; border: 1px solid #b48ecb; color: #5d2b7a; }

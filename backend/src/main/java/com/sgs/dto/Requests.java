@@ -21,6 +21,21 @@ public class Requests {
     }
 
     @Data
+    public static class Auth {
+        private String username;
+        private String password;
+        /** 注册时的显示昵称，可省略（默认与用户名相同） */
+        private String nickname;
+    }
+
+    @Data
+    public static class Bid {
+        private String playerId;
+        /** 叫分：0 不叫，1/2/3 分（必须高于当前最高分） */
+        private Integer score;
+    }
+
+    @Data
     public static class Chat {
         private String playerId;
         /** 观战者发言时的显示名（玩家可省略，用座位昵称） */
@@ -488,10 +503,131 @@ public class Requests {
         private Integer option;
     }
 
+    /** 斗地主地主【飞扬】：judgeCardId 为空表示放弃；否则弃 2 张手牌并跳过该判定 */
+    @Data
+    public static class Feiyang {
+        private String playerId;
+        /** 要跳过的那张判定牌 id（必须在判定区里） */
+        private Integer judgeCardId;
+        /** 要弃置的 2 张手牌 */
+        private List<Integer> cardIds;
+    }
+
+    /** 鲁肃【好施】：是否多摸两张 */
+    @Data
+    public static class Haoshi {
+        private String playerId;
+        private Boolean active;
+    }
+
+    /** 鲁肃【好施】：交出 N 张手牌给手牌最少的角色 */
+    @Data
+    public static class HaoshiGive {
+        private String playerId;
+        private List<Integer> cardIds;
+        private Integer targetSeat;
+    }
+
+    /** 鲁肃【缔盟】：弃 X 张手牌 */
+    @Data
+    public static class Dimeng {
+        private String playerId;
+        private List<Integer> cardIds;
+    }
+
+    /** 张郃【巧变】：弃一张手牌跳过当前阶段 */
+    @Data
+    public static class Qiaobian {
+        private String playerId;
+        private List<Integer> cardIds;
+    }
+
+    /** 张郃【巧变】：跳过摸牌后的拿牌目标 */
+    @Data
+    public static class QiaobianTake {
+        private String playerId;
+        private List<Integer> targetSeats;
+    }
+
+    /** 张郃【巧变】：跳过出牌后的移牌 */
+    @Data
+    public static class QiaobianMove {
+        private String playerId;
+        private Integer moveCardId;
+        private Integer targetSeat;
+    }
+
+    /** 邓艾【屯田】：是否判定 */
+    @Data
+    public static class Tuntian {
+        private String playerId;
+        private Boolean active;
+    }
+
+    /** 邓艾【急袭】：一张【田】当【顺手牵羊】 */
+    @Data
+    public static class Jixi {
+        private String playerId;
+        private Integer tianCardId;
+        private Integer targetSeat;
+    }
+
     /** 董卓【暴虐】：是否进行判定 */
     @Data
     public static class Baonue {
         private String playerId;
         private Boolean active;
+    }
+
+    /** 曹丕【行殇】：是否获得阵亡角色的所有牌 */
+    @Data
+    public static class Xingshang {
+        private String playerId;
+        private Boolean active;
+    }
+
+    /** 曹丕【放逐】：令一名其他角色摸牌并翻面；targetSeat 为空表示不发动 */
+    @Data
+    public static class Fangzhu {
+        private String playerId;
+        private Integer targetSeat;
+    }
+
+    /** 曹丕【颂威】：是否令主公摸一张牌 */
+    @Data
+    public static class Songwei {
+        private String playerId;
+        private Boolean active;
+    }
+
+    /** 孙坚【英魂】：active=false 放弃；mode=1 令其摸 X 弃 1，mode=2 令其摸 1 弃 X */
+    @Data
+    public static class Yinghun {
+        private String playerId;
+        private Boolean active;
+        private Integer mode;
+        private Integer targetSeat;
+    }
+
+    /** 孟获【再起】：是否放弃摸牌改为亮牌回血 */
+    @Data
+    public static class Zaiqi {
+        private String playerId;
+        private Boolean active;
+    }
+
+    /** 庞德【鞬出】：弃置目标的一张牌；cardId 为空表示不发动 */
+    @Data
+    public static class Jiandu {
+        private String playerId;
+        private Integer cardId;
+    }
+
+    /** 贾诩【乱武】：cardId / targetSeat 为空表示不出【杀】，失去 1 点体力 */
+    @Data
+    public static class Luanwu {
+        private String playerId;
+        private Integer cardId;
+        private Integer targetSeat;
     }
 }

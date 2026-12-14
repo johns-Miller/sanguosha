@@ -61,23 +61,34 @@ public class RoomService {
      */
     public Game create(String nickname, String playerId, Integer robots, boolean freeMode,
                        boolean dragonTiger, String generalPool) {
+        return create(nickname, playerId, robots, freeMode, dragonTiger, generalPool, false, null);
+    }
+
+    /**
+     * @param douDizhu   斗地主：固定 3 人（地主 1 人 vs 农民 2 人，叫分抢地主）
+     * @param hostUserId 房主账号 id（斗地主必填，用于欢乐豆结算；其他模式可为 null）
+     */
+    public Game create(String nickname, String playerId, Integer robots, boolean freeMode,
+                       boolean dragonTiger, String generalPool, boolean douDizhu, Long hostUserId) {
         if (playerId == null || playerId.isBlank()) throw new IllegalArgumentException("缺少 playerId");
         String roomId = genRoomId();
         Game g = new Game();
         g.setRoomId(roomId);
         g.setFreeMode(freeMode);
         g.setDragonTiger(dragonTiger);
+        g.setDouDizhu(douDizhu);
         g.setGeneralPool(normalizePool(generalPool));
         g.setMulliganEnabled(true);
 
         Player p = new Player();
         p.setSeat(0);
         p.setPlayerId(playerId);
+        p.setUserId(hostUserId);
         p.setName(safeName(nickname, 0));
         g.getPlayers().add(p);
         g.log("房间 " + roomId + " 创建成功，等待其他玩家加入");
 
-        int botCap = dragonTiger ? 3 : maxPlayers - 1;
+        int botCap = dragonTiger ? 3 : douDizhu ? 2 : maxPlayers - 1;
         int botCount = robots == null ? 0 : Math.max(0, Math.min(botCap, robots));
         for (int i = 0; i < botCount; i++) {
             g.getPlayers().add(newBot(g));
@@ -93,13 +104,20 @@ public class RoomService {
             g.log("【龙虎斗】2v2：固定 4 人，1/4 号位为【龙】、2/3 号位为【虎】，双方的队友就是彼此的对手");
         }
 
+        if (douDizhu) {
+            g.log("【斗地主】3 人局：叫分抢地主，地主 vs 2 名农民；每局底注 "
+                    + com.sgs.account.AuthService.BASE_STAKE + " 欢乐豆，叫分即倍数");
+        }
+
         if (!"CLASSIC".equals(g.getGeneralPool())) {
             g.log("【" + GameEngine.poolCn(GameEngine.poolModeOf(g)) + "】武将池已切换：" + poolDesc(g));
         }
 
         if (botCount > 0) {
             g.log("【人机对战】" + botCount + " 名电脑玩家加入");
-            boolean enough = dragonTiger ? g.getPlayers().size() == 4 : g.getPlayers().size() >= minPlayers;
+            boolean enough = dragonTiger ? g.getPlayers().size() == 4
+                    : douDizhu ? g.getPlayers().size() == 3
+                    : g.getPlayers().size() >= minPlayers;
             if (enough) {
                 GameEngine.prepareGame(g);
             }
@@ -215,7 +233,7 @@ public class RoomService {
             if (host == null || !Objects.equals(playerId, host.getPlayerId())) {
                 throw new IllegalArgumentException("只有房主可以添加电脑");
             }
-            int cap = g.isDragonTiger() ? 4 : maxPlayers;
+            int cap = g.isDragonTiger() ? 4 : g.isDouDizhu() ? 3 : maxPlayers;
             if (g.getPlayers().size() >= cap) {
                 throw new IllegalArgumentException("房间已满（最多 " + cap + " 人）");
             }
@@ -228,14 +246,22 @@ public class RoomService {
     }
 
     public Game join(String roomId, String playerId, String nickname) {
+        return join(roomId, playerId, nickname, null);
+    }
+
+    /** @param userId 登录账号 id（斗地主必填，用于欢乐豆结算） */
+    public Game join(String roomId, String playerId, String nickname, Long userId) {
         Game g = mustGet(roomId);
         if (playerId == null || playerId.isBlank()) throw new IllegalArgumentException("缺少 playerId");
         synchronized (g) {
             for (Player p : g.getPlayers()) {
-                if (playerId.equals(p.getPlayerId())) return g;
+                if (playerId.equals(p.getPlayerId())) {
+                    if (userId != null) p.setUserId(userId);
+                    return g;
+                }
             }
             if (g.getStatus() != GameStatus.WAITING) throw new IllegalArgumentException("游戏已开始，无法加入");
-            int cap = g.isDragonTiger() ? 4 : maxPlayers;
+            int cap = g.isDragonTiger() ? 4 : g.isDouDizhu() ? 3 : maxPlayers;
             if (g.getPlayers().size() >= cap) throw new IllegalArgumentException("房间已满（最多 " + cap + " 人）");
 
             // 同一房间内昵称不能重复
@@ -247,6 +273,7 @@ public class RoomService {
             Player p = new Player();
             p.setSeat(g.getPlayers().size());
             p.setPlayerId(playerId);
+            p.setUserId(userId);
             p.setName(name);
             g.getPlayers().add(p);
             g.log("【" + p.getName() + "】加入房间");
@@ -266,6 +293,8 @@ public class RoomService {
             int n = g.getPlayers().size();
             if (g.isDragonTiger()) {
                 if (n != 4) throw new IllegalArgumentException("龙虎斗需要正好 4 名玩家（2v2），当前 " + n + " 人");
+            } else if (g.isDouDizhu()) {
+                if (n != 3) throw new IllegalArgumentException("斗地主需要正好 3 名玩家（地主 vs 2 农民），当前 " + n + " 人");
             } else {
                 if (n < minPlayers) throw new IllegalArgumentException("至少需要 " + minPlayers + " 名玩家，当前 " + n + " 人");
                 if (n > maxPlayers) throw new IllegalArgumentException("人数超出上限");
@@ -417,8 +446,9 @@ public class RoomService {
                     m.put("roomId", g.getRoomId());
                     m.put("playerCount", (int) g.getPlayers().stream().filter(x -> !x.isQuit()).count());
                     m.put("robotCount", (int) g.getPlayers().stream().filter(Player::isRobot).count());
-                    m.put("maxPlayers", g.isDragonTiger() ? 4 : maxPlayers);
+                    m.put("maxPlayers", g.isDragonTiger() ? 4 : g.isDouDizhu() ? 3 : maxPlayers);
                     m.put("dragonTiger", g.isDragonTiger());
+                    m.put("douDizhu", g.isDouDizhu());
                     m.put("status", g.getStatus().name());
                     m.put("statusCn", g.getStatus().getCn());
                     Player h = g.playerAt(g.getHostSeat());
@@ -686,12 +716,97 @@ public class RoomService {
         }
     }
 
+    /** 斗地主地主【飞扬】：弃两张手牌，跳过一种判定（judgeCardId 为空表示放弃） */
+    public void feiyang(String roomId, String playerId, Integer judgeCardId, List<Integer> cardIds) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.feiyang(g, seatOf(g, playerId), judgeCardId, cardIds);
+        }
+    }
+
+    /** 鲁肃【好施】：是否多摸两张 */
+    public void haoshi(String roomId, String playerId, boolean active) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.haoshi(g, seatOf(g, playerId), active);
+        }
+    }
+
+    /** 鲁肃【好施】：交出 N 张手牌给手牌最少的角色 */
+    public void haoshiGive(String roomId, String playerId, List<Integer> cardIds, Integer targetSeat) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.haoshiGive(g, seatOf(g, playerId), cardIds, targetSeat);
+        }
+    }
+
+    /** 鲁肃【缔盟】：弃 X 张牌后交换两名角色的手牌 */
+    public void dimeng(String roomId, String playerId, List<Integer> cardIds) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.dimeng(g, seatOf(g, playerId), cardIds);
+        }
+    }
+
+    /** 张郃【巧变】：弃一张手牌跳过当前阶段 */
+    public void qiaobian(String roomId, String playerId, List<Integer> cardIds) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.qiaobian(g, seatOf(g, playerId), cardIds);
+        }
+    }
+
+    /** 张郃【巧变】：跳过摸牌后拿 1-2 名角色各一张手牌 */
+    public void qiaobianTake(String roomId, String playerId, List<Integer> targetSeats) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.qiaobianTake(g, seatOf(g, playerId), targetSeats);
+        }
+    }
+
+    /** 张郃【巧变】：跳过出牌后移动场上一张牌 */
+    public void qiaobianMove(String roomId, String playerId, Integer moveCardId, Integer targetSeat) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.qiaobianMove(g, seatOf(g, playerId), moveCardId, targetSeat);
+        }
+    }
+
+    /** 邓艾【屯田】：是否判定 */
+    public void tuntian(String roomId, String playerId, boolean active) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.tuntian(g, seatOf(g, playerId), active);
+        }
+    }
+
+    /** 邓艾【急袭】：把一张【田】当【顺手牵羊】使用 */
+    public void jixi(String roomId, String playerId, Integer tianCardId, Integer targetSeat) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.jixi(g, seatOf(g, playerId), tianCardId, targetSeat);
+        }
+    }
+
     /** 开局换牌：是否弃掉全部初始手牌并重新摸等量牌 */
     public void mulligan(String roomId, String playerId, boolean active) {
         Game g = mustGet(roomId);
         synchronized (g) {
             GameEngine.mulligan(g, seatOf(g, playerId), active);
         }
+    }
+
+    /** 斗地主【叫分抢地主】：score=0 不叫，1/2/3 叫分（必须高于当前最高分） */
+    public void bid(String roomId, String playerId, Integer score) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.bid(g, seatOf(g, playerId), score == null ? 0 : score);
+        }
+    }
+
+    /** 按房间号取房间（登录校验用） */
+    public Game room(String roomId) {
+        return mustGet(roomId);
     }
 
     /** 夏侯渊【神速】：选择至多三项，并给出第 2 项要弃置的装备牌 */
@@ -842,6 +957,63 @@ public class RoomService {
         }
     }
 
+    /** 曹丕【行殇】：是否获得阵亡角色的所有牌 */
+    public void xingshang(String roomId, String playerId, boolean active) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.xingshang(g, seatOf(g, playerId), active);
+        }
+    }
+
+    /** 曹丕【放逐】：令一名其他角色摸牌并翻面；targetSeat 为空表示不发动 */
+    public void fangzhu(String roomId, String playerId, Integer targetSeat) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.fangzhu(g, seatOf(g, playerId), targetSeat);
+        }
+    }
+
+    /** 曹丕【颂威】：是否令主公摸一张牌 */
+    public void songwei(String roomId, String playerId, boolean active) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.songwei(g, seatOf(g, playerId), active);
+        }
+    }
+
+    /** 孙坚【英魂】：active=false 放弃；mode=1 令其摸 X 弃 1，mode=2 令其摸 1 弃 X */
+    public void yinghun(String roomId, String playerId, boolean active,
+                        Integer mode, Integer targetSeat) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.yinghun(g, seatOf(g, playerId), active, mode, targetSeat);
+        }
+    }
+
+    /** 孟获【再起】：是否放弃摸牌改为亮牌回血 */
+    public void zaiqi(String roomId, String playerId, boolean active) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.zaiqi(g, seatOf(g, playerId), active);
+        }
+    }
+
+    /** 庞德【鞬出】：弃置目标的一张牌；cardId 为空表示不发动 */
+    public void jiandu(String roomId, String playerId, Integer cardId) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.jiandu(g, seatOf(g, playerId), cardId);
+        }
+    }
+
+    /** 贾诩【乱武】：cardId / targetSeat 为空表示失去 1 点体力 */
+    public void luanwu(String roomId, String playerId, Integer cardId, Integer targetSeat) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.luanwu(g, seatOf(g, playerId), cardId, targetSeat);
+        }
+    }
+
     /** 妖·周泰【断脉】：指定一名角色；targetSeat 为空表示不发动 */
     public void duanmai(String roomId, String playerId, Integer targetSeat) {
         Game g = mustGet(roomId);
@@ -930,9 +1102,14 @@ public class RoomService {
         vo.setPlayerCount((int) g.getPlayers().stream().filter(x -> !x.isQuit()).count());
         vo.setHostSeat(g.getHostSeat());
         vo.setFreeMode(g.isFreeMode());
+        vo.setGeneralTotal(GameEngine.ALL_GENERALS.size());
         vo.setGeneralPool(GameEngine.poolModeOf(g));
         vo.setGeneralPoolCn(GameEngine.poolCn(GameEngine.poolModeOf(g)));
         vo.setDragonTiger(g.isDragonTiger());
+        vo.setDouDizhu(g.isDouDizhu());
+        vo.setDizhuSeat(g.getDizhuSeat());
+        vo.setBaseScore(g.getBaseScore());
+        vo.setBids(g.getBids() == null ? new int[0] : g.getBids().clone());
         vo.setUpdatedAt(g.getUpdatedAt());
 
         StatsVO stats = new StatsVO();
@@ -1014,8 +1191,9 @@ public class RoomService {
             pv.setSeat(p.getSeat());
             pv.setName(p.getName());
             boolean selfSeat = me != null && me.getSeat() == p.getSeat();
-            // 选将阶段：别人选了谁只有本人知道（避免被针对），开局后才公开
-            boolean hideGeneral = choosing && !selfSeat;
+            // 选将阶段：主公选定后立即向所有人展示（其他人据此再选），其余人开局前仍隐藏
+            boolean lordRevealed = choosing && p.getRole() == Role.LORD && p.isGeneralPicked();
+            boolean hideGeneral = choosing && !selfSeat && !lordRevealed;
             if (!hideGeneral) {
                 pv.setGeneral(p.getGeneral());
                 pv.setGender(p.getGender());
@@ -1084,15 +1262,18 @@ public class RoomService {
             pv.setDuanmaiArmed(p.isDuanmaiArmed());
             pv.setDuanmaiActive(p.isDuanmaiActive());
             pv.setXiongluanUsed(p.isXiongluanUsed());
+            pv.setLuanwuUsed(p.isLuanwuUsed());
             pv.setXiongluanTargetSeat(p.getXiongluanTargetSeat());
             Player lockOwner = p.getHandLockedBySeat() >= 0 ? g.playerAt(p.getHandLockedBySeat()) : null;
             pv.setHandLocked(lockOwner != null && lockOwner.isAlive()
                     && p.getHandLockedRound() == g.getRound()
                     && g.getCurrent() == p.getHandLockedBySeat());
             pv.setJudgeDisabled(p.isJudgeDisabled());
+            pv.setDimengUsed(p.isDimengUsed());
+            pv.setTianCount(p.getTianCards().size());
+            pv.setTian(p.getTianCards().stream().map(VoMapper::toCardVO).collect(Collectors.toList()));
             pv.setEquipDisabled(p.isEquipDisabled());
             pv.setQimouUsed(p.isQimouUsed());
-            pv.setGuhuoUsed(p.isGuhuoUsed());
             pv.setQuhuUsed(p.isQuhuUsed());
             pv.setTianyiUsed(p.isTianyiUsed());
             pv.setTianyiWin(p.isTianyiWin());

@@ -37,15 +37,14 @@ final class FourGeneralsSkills {
         Player p = g.playerAt(seat);
         if (p == null || !p.isAlive()) throw new IllegalArgumentException("玩家状态异常");
         if (!p.hasSkill(Skill.GUHUO)) throw new IllegalArgumentException("你的武将没有【蛊惑】");
-        if (p.isGuhuoUsed()) throw new IllegalArgumentException("【蛊惑】本出牌阶段已经发动过了");
         if (cardId == null) throw new IllegalArgumentException("请选择一张手牌");
         if (questionSeat == null) throw new IllegalArgumentException("请选择质疑角色");
         Player q = g.playerAt(questionSeat);
         if (q == null || !q.isAlive() || q.getSeat() == seat) {
             throw new IllegalArgumentException("请选择一名其他存活角色");
         }
-        if (q.getChanyuan() > 0) {
-            throw new IllegalArgumentException("【" + q.getName() + "】拥有「缠怨」，不能质疑");
+        if (q.getSeat() == seat) {
+            throw new IllegalArgumentException("请选择一名其他存活角色");
         }
         Card card = p.getHand().stream().filter(c -> c.getId() == cardId)
                 .findFirst().orElse(null);
@@ -64,7 +63,6 @@ final class FourGeneralsSkills {
         pd.setSeatOptions(targetList);
         pd.setPrompt("【蛊惑】" + p.getName() + " 扣置一张牌，声明为【" + type.getCn()
                 + "】。是否质疑？");
-        p.setGuhuoUsed(true);
         g.setPending(pd);
         g.log("【蛊惑】" + p.getName() + " 扣置一张手牌，声明为【" + type.getCn()
                 + "】，等待【" + q.getName() + "】质疑");
@@ -99,21 +97,24 @@ final class FourGeneralsSkills {
         g.setPending(null);
 
         if (doubt && !real) {
-            // 质疑正确：牌作废
+            // 质疑正确：牌作废，质疑者摸一张牌
             owner.getHand().removeIf(c -> c.getId() == card.getId());
             card.setAsType(null);
             toDiscard(g, card);
+            drawCards(g, q, 1);
             g.log("【蛊惑】" + q.getName() + " 质疑成功！" + owner.getName()
-                    + " 扣置的牌实际是【" + card.getType().getCn() + "】，蛊惑作废");
+                    + " 扣置的牌实际是【" + card.getType().getCn() + "】，蛊惑作废，"
+                    + q.getName() + " 摸一张牌");
             g.touch();
             return;
         }
 
         if (doubt) {
-            // 质疑错误：质疑者获得「缠怨」，牌仍按声明结算
-            q.setChanyuan(q.getChanyuan() + 1);
-            g.log("【蛊惑】" + q.getName() + " 质疑错误，获得「缠怨」标记（"
-                    + q.getChanyuan() + " 枚）");
+            // 标于吉：质疑错误者失去 1 点体力，牌仍按声明结算
+            q.setHp(q.getHp() - 1);
+            g.log("【蛊惑】" + q.getName() + " 质疑错误，失去 1 点体力（"
+                    + Math.max(0, q.getHp()) + "/" + q.getMaxHp() + "）");
+            if (q.getHp() <= 0) CombatEngine.enterDying(g, q, null);
         } else {
             g.log("【蛊惑】无人质疑，" + owner.getName() + " 的牌按【"
                     + declared.getCn() + "】结算");

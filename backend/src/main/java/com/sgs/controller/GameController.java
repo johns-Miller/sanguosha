@@ -1,8 +1,12 @@
 package com.sgs.controller;
 
+import com.sgs.account.Account;
+import com.sgs.account.AuthService;
+import com.sgs.account.BeanService;
 import com.sgs.common.ApiResult;
 import com.sgs.dto.GameStateVO;
 import com.sgs.dto.Requests;
+import com.sgs.model.Game;
 import com.sgs.service.RoomService;
 import org.springframework.web.bind.annotation.*;
 
@@ -14,24 +18,53 @@ import java.util.Map;
 public class GameController {
 
     private final RoomService roomService;
+    private final AuthService auth;
+    private final BeanService beans;
 
-    public GameController(RoomService roomService) {
+    public GameController(RoomService roomService, AuthService auth, BeanService beans) {
         this.roomService = roomService;
+        this.auth = auth;
+        this.beans = beans;
     }
 
     /** 创建房间 */
     @PostMapping("/rooms")
-    public ApiResult<GameStateVO> create(@RequestBody Requests.Create req) {
+    public ApiResult<GameStateVO> create(@RequestBody Requests.Create req,
+                                         @RequestHeader(value = "X-Sgs-Token", required = false) String token) {
+        boolean douDizhu = "DOU_DIZHU".equalsIgnoreCase(req.getMode());
+        Long userId = null;
+        if (douDizhu) {
+            // 斗地主必须登录 + 欢乐豆够一手底注
+            Account a = auth.require(token);
+            beans.checkCanEnter(a);
+            userId = a.getId();
+        }
         var g = roomService.create(req.getNickname(), req.getPlayerId(), req.getRobots(),
                 Boolean.TRUE.equals(req.getFreeMode()),
-                "DRAGON_TIGER".equalsIgnoreCase(req.getMode()), req.getGeneralPool());
+                "DRAGON_TIGER".equalsIgnoreCase(req.getMode()), req.getGeneralPool(),
+                douDizhu, userId);
         return ApiResult.ok(roomService.state(g.getRoomId(), req.getPlayerId()));
     }
 
     /** 加入房间 */
     @PostMapping("/rooms/{roomId}/join")
-    public ApiResult<GameStateVO> join(@PathVariable String roomId, @RequestBody Requests.Join req) {
-        roomService.join(roomId, req.getPlayerId(), req.getNickname());
+    public ApiResult<GameStateVO> join(@PathVariable String roomId, @RequestBody Requests.Join req,
+                                       @RequestHeader(value = "X-Sgs-Token", required = false) String token) {
+        Game room = roomService.room(roomId);
+        Long userId = null;
+        if (room.isDouDizhu()) {
+            Account a = auth.require(token);
+            beans.checkCanEnter(a);
+            userId = a.getId();
+        }
+        roomService.join(roomId, req.getPlayerId(), req.getNickname(), userId);
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 斗地主【叫分抢地主】：score=0 不叫，1/2/3 叫分 */
+    @PostMapping("/rooms/{roomId}/bid")
+    public ApiResult<GameStateVO> bid(@PathVariable String roomId, @RequestBody Requests.Bid req) {
+        roomService.bid(roomId, req.getPlayerId(), req.getScore());
         return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
     }
 
@@ -407,6 +440,78 @@ public class GameController {
         return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
     }
 
+    /** 斗地主地主【飞扬】：弃两张手牌，跳过一种判定 */
+    @PostMapping("/rooms/{roomId}/feiyang")
+    public ApiResult<GameStateVO> feiyang(@PathVariable String roomId,
+                                          @RequestBody Requests.Feiyang req) {
+        roomService.feiyang(roomId, req.getPlayerId(), req.getJudgeCardId(), req.getCardIds());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 鲁肃【好施】：是否多摸两张 */
+    @PostMapping("/rooms/{roomId}/haoshi")
+    public ApiResult<GameStateVO> haoshi(@PathVariable String roomId,
+                                         @RequestBody Requests.Haoshi req) {
+        roomService.haoshi(roomId, req.getPlayerId(), Boolean.TRUE.equals(req.getActive()));
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 鲁肃【好施】：交出 N 张手牌 */
+    @PostMapping("/rooms/{roomId}/haoshi-give")
+    public ApiResult<GameStateVO> haoshiGive(@PathVariable String roomId,
+                                             @RequestBody Requests.HaoshiGive req) {
+        roomService.haoshiGive(roomId, req.getPlayerId(), req.getCardIds(), req.getTargetSeat());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 鲁肃【缔盟】：弃 X 张手牌 */
+    @PostMapping("/rooms/{roomId}/dimeng")
+    public ApiResult<GameStateVO> dimeng(@PathVariable String roomId,
+                                         @RequestBody Requests.Dimeng req) {
+        roomService.dimeng(roomId, req.getPlayerId(), req.getCardIds());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 张郃【巧变】：弃一张手牌跳过当前阶段 */
+    @PostMapping("/rooms/{roomId}/qiaobian")
+    public ApiResult<GameStateVO> qiaobian(@PathVariable String roomId,
+                                           @RequestBody Requests.Qiaobian req) {
+        roomService.qiaobian(roomId, req.getPlayerId(), req.getCardIds());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 张郃【巧变】：跳过摸牌后拿牌 */
+    @PostMapping("/rooms/{roomId}/qiaobian-take")
+    public ApiResult<GameStateVO> qiaobianTake(@PathVariable String roomId,
+                                               @RequestBody Requests.QiaobianTake req) {
+        roomService.qiaobianTake(roomId, req.getPlayerId(), req.getTargetSeats());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 张郃【巧变】：跳过出牌后移牌 */
+    @PostMapping("/rooms/{roomId}/qiaobian-move")
+    public ApiResult<GameStateVO> qiaobianMove(@PathVariable String roomId,
+                                               @RequestBody Requests.QiaobianMove req) {
+        roomService.qiaobianMove(roomId, req.getPlayerId(), req.getMoveCardId(), req.getTargetSeat());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 邓艾【屯田】：是否判定 */
+    @PostMapping("/rooms/{roomId}/tuntian")
+    public ApiResult<GameStateVO> tuntian(@PathVariable String roomId,
+                                          @RequestBody Requests.Tuntian req) {
+        roomService.tuntian(roomId, req.getPlayerId(), Boolean.TRUE.equals(req.getActive()));
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 邓艾【急袭】：一张【田】当【顺手牵羊】 */
+    @PostMapping("/rooms/{roomId}/jixi")
+    public ApiResult<GameStateVO> jixi(@PathVariable String roomId,
+                                       @RequestBody Requests.Jixi req) {
+        roomService.jixi(roomId, req.getPlayerId(), req.getTianCardId(), req.getTargetSeat());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
     /** 曹仁【解围】：弃一张牌并移动场上的一张牌 */
     @PostMapping("/rooms/{roomId}/jiewei")
     public ApiResult<GameStateVO> jiewei(@PathVariable String roomId,
@@ -590,6 +695,63 @@ public class GameController {
     public ApiResult<GameStateVO> baonue(@PathVariable String roomId,
                                          @RequestBody Requests.Baonue req) {
         roomService.baonue(roomId, req.getPlayerId(), Boolean.TRUE.equals(req.getActive()));
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 曹丕【行殇】：是否获得阵亡角色的所有牌 */
+    @PostMapping("/rooms/{roomId}/xingshang")
+    public ApiResult<GameStateVO> xingshang(@PathVariable String roomId,
+                                            @RequestBody Requests.Xingshang req) {
+        roomService.xingshang(roomId, req.getPlayerId(), Boolean.TRUE.equals(req.getActive()));
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 曹丕【放逐】：令一名其他角色摸牌并翻面 */
+    @PostMapping("/rooms/{roomId}/fangzhu")
+    public ApiResult<GameStateVO> fangzhu(@PathVariable String roomId,
+                                          @RequestBody Requests.Fangzhu req) {
+        roomService.fangzhu(roomId, req.getPlayerId(), req.getTargetSeat());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 曹丕【颂威】：是否令主公摸一张牌 */
+    @PostMapping("/rooms/{roomId}/songwei")
+    public ApiResult<GameStateVO> songwei(@PathVariable String roomId,
+                                          @RequestBody Requests.Songwei req) {
+        roomService.songwei(roomId, req.getPlayerId(), Boolean.TRUE.equals(req.getActive()));
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 孙坚【英魂】：选择一项并指定一名其他角色 */
+    @PostMapping("/rooms/{roomId}/yinghun")
+    public ApiResult<GameStateVO> yinghun(@PathVariable String roomId,
+                                          @RequestBody Requests.Yinghun req) {
+        roomService.yinghun(roomId, req.getPlayerId(), Boolean.TRUE.equals(req.getActive()),
+                req.getMode(), req.getTargetSeat());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 孟获【再起】：是否放弃摸牌改为亮牌回血 */
+    @PostMapping("/rooms/{roomId}/zaiqi")
+    public ApiResult<GameStateVO> zaiqi(@PathVariable String roomId,
+                                        @RequestBody Requests.Zaiqi req) {
+        roomService.zaiqi(roomId, req.getPlayerId(), Boolean.TRUE.equals(req.getActive()));
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 庞德【鞬出】：弃置目标的一张牌 */
+    @PostMapping("/rooms/{roomId}/jiandu")
+    public ApiResult<GameStateVO> jiandu(@PathVariable String roomId,
+                                         @RequestBody Requests.Jiandu req) {
+        roomService.jiandu(roomId, req.getPlayerId(), req.getCardId());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 贾诩【乱武】：对距离最近的角色使用一张【杀】，否则失去 1 点体力 */
+    @PostMapping("/rooms/{roomId}/luanwu")
+    public ApiResult<GameStateVO> luanwu(@PathVariable String roomId,
+                                         @RequestBody Requests.Luanwu req) {
+        roomService.luanwu(roomId, req.getPlayerId(), req.getCardId(), req.getTargetSeat());
         return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
     }
 

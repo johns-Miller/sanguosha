@@ -161,7 +161,7 @@ final class DrawPhaseEngine {
             }
             enterDiscardPhase(g);
         } else {
-            g.setPhase(Phase.PLAY);
+            ZhangHeSkills.enterPlayPhase(g, p);
         }
         g.touch();
     }
@@ -450,17 +450,104 @@ public static void qixingInit(Game g, int seat, List<Integer> cardIds) {
         return new ArrayList<>(g.getDeck().subList(0, Math.min(n, g.getDeck().size())));
     }
 
+    /** 从 fromSeat 之后找下一名判定区未废除的存活角色（闪电传递用） */
+    static Player nextJudgeEnabled(Game g, int fromSeat) {
+        int n = g.getPlayers().size();
+        for (int i = 1; i < n; i++) {
+            Player q = g.playerAt((fromSeat + i) % n);
+            if (q != null && q.isAlive() && !q.isJudgeDisabled()) return q;
+        }
+        return null;
+    }
+
     static void judgePhase(Game g) {
         Player p = g.currentPlayer();
         if (p == null) return;
+
+        // 斗地主地主【跋扈】：判定阶段开始时先摸 1 张牌（先于【飞扬】结算，每回合一次）
+        int turnKey = g.getRound() * 100 + p.getSeat();
+        if (g.isDouDizhu() && p.getSeat() == g.getDizhuSeat() && p.getBayuTurnKey() != turnKey) {
+            p.setBayuTurnKey(turnKey);
+            drawCards(g, p, 1);
+            g.log("【跋扈】" + p.getName() + " 判定阶段开始时摸 1 张牌（锁定技）");
+        }
+
         if (p.getJudges().isEmpty()) {
             afterJudgePhase(g, p);
             return;
         }
 
+        // 张郃【巧变】：判定阶段开始时可弃一张手牌跳过
+        if (ZhangHeSkills.tryQiaobian(g, p, Phase.JUDGE)) return;
+
+        // 斗地主地主【飞扬】：判定阶段开始时，可弃两张手牌跳过其中一种判定
+        if (p.hasSkill(Skill.FEIYANG) && p.getHand().size() >= 2) {
+            Pending pd = new Pending();
+            pd.setType(Pending.Type.FEIYANG);
+            pd.setSeat(p.getSeat());
+            pd.setSourceSeat(p.getSeat());
+            pd.setNeed(2);
+            pd.setMinNeed(2);
+            pd.setMaxNeed(2);
+            pd.setOptions(p.getJudges().stream().map(Card::getId).collect(Collectors.toList()));
+            pd.setPrompt("【飞扬】判定区有 " + p.getJudges().size()
+                    + " 张牌：选择一种判定跳过，并弃置两张手牌；也可以放弃");
+            g.setPending(pd);
+            g.touch();
+            return;
+        }
+        resolveJudgeCards(g, p);
+    }
+
+    /** 把判定区的牌全部取出，逐张结算 */
+    static void resolveJudgeCards(Game g, Player p) {
         List<Card> judges = new ArrayList<>(p.getJudges());
         p.getJudges().clear();
         judgeLoop(g, p, judges);
+    }
+
+    /** 【飞扬】：judgeCardId 为空表示放弃；否则弃两张手牌，跳过 judgeCardId 这一种判定 */
+    static void feiyang(Game g, int seat, Integer judgeCardId, List<Integer> cardIds) {
+        Pending pd = g.getPending();
+        if (pd == null || pd.getType() != Pending.Type.FEIYANG) {
+            throw new IllegalArgumentException("当前没有【飞扬】的询问");
+        }
+        if (pd.getSeat() != seat) throw new IllegalArgumentException("当前不是你的【飞扬】");
+        Player p = g.playerAt(seat);
+        if (p == null || !p.isAlive()) throw new IllegalArgumentException("玩家状态异常");
+        if (!p.hasSkill(Skill.FEIYANG)) throw new IllegalArgumentException("你没有【飞扬】");
+
+        if (judgeCardId == null || cardIds == null || cardIds.isEmpty()) {
+            g.setPending(null);
+            g.log("【飞扬】" + p.getName() + " 放弃发动");
+            resolveJudgeCards(g, p);
+            g.touch();
+            return;
+        }
+        if (cardIds.size() != 2) throw new IllegalArgumentException("【飞扬】需要弃置 2 张手牌");
+        if (cardIds.get(0).equals(cardIds.get(1))) {
+            throw new IllegalArgumentException("不能重复选择同一张牌");
+        }
+        if (p.getHand().size() < 2) throw new IllegalArgumentException("手牌不足 2 张，无法发动【飞扬】");
+        Card skipped = p.getJudges().stream().filter(c -> c.getId() == judgeCardId).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("这张牌不在你的判定区里"));
+        List<Card> picked = new ArrayList<>();
+        for (Integer id : cardIds) {
+            Card c = p.getHand().stream().filter(x -> x.getId() == id).findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("这张牌不在你的手牌里"));
+            picked.add(c);
+        }
+        p.getHand().removeAll(picked);
+        picked.forEach(c -> toDiscard(g, c));
+
+        p.getJudges().remove(skipped);
+        toDiscard(g, skipped);
+        g.setPending(null);
+        g.log("【飞扬】" + p.getName() + " 弃置 " + cardList(picked)
+                + "，跳过【" + skipped.getDisplayName() + "】的判定（置入弃牌堆）");
+        if (p.getJudges().isEmpty()) afterJudgePhase(g, p);
+        else resolveJudgeCards(g, p);
+        g.touch();
     }
 
     /** 依次结算判定区的牌；鬼道挂起时直接 return，由 resumeJudge 继续 */
@@ -528,11 +615,13 @@ public static void qixingInit(Game g, int seat, List<Integer> cardIds) {
                     alreadyDiscarded = true;
                     CombatEngine.damage(g, p, 3, null, true, "雷", false, j);
                 } else {
-                    Player next = nextAlive(g, p.getSeat());
-                    if (next != null && next.getSeat() != p.getSeat()) {
+                    Player next = nextJudgeEnabled(g, p.getSeat());
+                    if (next != null) {
                         next.getJudges().add(j);
                         g.log("闪电判定 " + result.getLabel() + " 未命中，移动到 " + next.getName() + " 判定区");
                         alreadyDiscarded = true;
+                    } else {
+                        g.log("闪电判定 " + result.getLabel() + " 未命中，但其他角色的判定区都已废除，闪电置入弃牌堆");
                     }
                 }
             }
@@ -545,12 +634,15 @@ public static void qixingInit(Game g, int seat, List<Integer> cardIds) {
                     alreadyDiscarded = true;
                     CombatEngine.damage(g, p, 8, null, true, "雷", false, j);
                 } else {
-                    Player next = nextAlive(g, p.getSeat());
-                    if (next != null && next.getSeat() != p.getSeat()) {
+                    Player next = nextJudgeEnabled(g, p.getSeat());
+                    if (next != null) {
                         next.getJudges().add(j);
                         g.log("大闪电判定 " + result.getLabel() + " 未命中（需黑桃 9），移动到 "
                                 + next.getName() + " 判定区");
                         alreadyDiscarded = true;
+                    } else {
+                        g.log("大闪电判定 " + result.getLabel() + " 未命中，但其他角色的判定区都已废除，"
+                                + "大闪电置入弃牌堆");
                     }
                 }
             }
@@ -669,9 +761,15 @@ public static void qixingInit(Game g, int seat, List<Integer> cardIds) {
 
     /** 判定牌生效：洛神的牌由洛神自己收走；郭嘉【天妒】获得；否则进弃牌堆 */
     static Card finishJudge(Game g, Player p, Card c, String reason) {
+        // 曹丕【颂威】：其他魏势力角色的黑色判定牌生效后，其可以令主公摸一张牌
+        if (c != null && (suitOf(p, c) == Suit.SPADE || suitOf(p, c) == Suit.CLUB)) {
+            ThreeGeneralsSkills.queueSongwei(g, p);
+        }
         if ("洛神".equals(reason)) return c;
         // 双雄：判定牌由技能获得，不能先进入弃牌堆
         if ("双雄".equals(reason)) return c;
+        // 屯田：判定牌要置于武将牌上成为【田】，由 afterTuntianJudge 处理
+        if ("屯田".equals(reason)) return c;
         if (p.hasSkill(Skill.TIANDU)) {
             c.setAsType(null);
             p.getHand().add(c);

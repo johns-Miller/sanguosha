@@ -25,6 +25,24 @@ public class Game {
      */
     private boolean dragonTiger;
 
+    /** 斗地主模式：固定 3 人，叫分抢地主（地主 1 人 vs 农民 2 人，地主体力上限 +1、起手多 1 张） */
+    private boolean douDizhu;
+    /** 斗地主：地主座位，-1 表示还没确定 */
+    private int dizhuSeat = -1;
+    /** 斗地主：底分 = 叫分（1/2/3），用于欢乐豆结算 */
+    private int baseScore = 1;
+    /** 邓艾【屯田】：上一轮结算后各座位的牌 id 快照（手牌 + 装备 + 判定区），用于检测「失去牌」 */
+    private java.util.Map<Integer, java.util.Set<Integer>> lastKnownCards = new java.util.HashMap<>();
+    /** 斗地主：叫分记录（0 表示不叫），索引为座位号 */
+    private int[] bids = new int[0];
+    /** 斗地主：还没叫分的座位队列 */
+    private List<Integer> bidQueue = new ArrayList<>();
+    /** 斗地主：当前最高叫分与叫分者座位 */
+    private int bidHigh;
+    private int bidHighSeat = -1;
+    /** 斗地主：欢乐豆是否已经结算（一局只结算一次） */
+    private boolean beansSettled;
+
     /**
      * 武将池模式：
      * CLASSIC 经典 = 普通武将池 + 神 / 乐 / 界 / 妖按各自概率顶替候选位（默认）；
@@ -126,6 +144,18 @@ public class Game {
     private java.util.List<BaonueCtx> baonueQueue = new java.util.ArrayList<>();
     /** 董卓【崩坏】：失去体力进入濒死后，等待救回 / 阵亡结算结束再继续结束阶段 */
     private int bengkuiResumeSeat = -1;
+    /** 曹丕【放逐】：待询问的持有者座位队列（每次受到伤害后入队一条） */
+    private java.util.List<Integer> fangzhuQueue = new java.util.ArrayList<>();
+    /** 曹丕【颂威】：待询问的魏势力判定者座位队列（黑色判定牌生效后入队） */
+    private java.util.List<Integer> songweiQueue = new java.util.ArrayList<>();
+    /** 曹丕【行殇】：待询问的「阵亡角色的牌」上下文队列 */
+    private java.util.List<XingshangCtx> xingshangQueue = new java.util.ArrayList<>();
+    /** 贾诩【乱武】：还没轮到询问「出杀或失去 1 点体力」的座位队列 */
+    private java.util.List<Integer> luanwuQueue = new java.util.ArrayList<>();
+    /** 【乱武】正在结算某一张【杀】：避免中途的安全点把队列推进到下一名角色 */
+    private boolean luanwuBusy = false;
+    /** 庞德【鞬出】：因弃置装备牌而不可被【闪】响应的那张【杀】的 id（-1 表示没有） */
+    private int jianduShaId = -1;
     /** 【从谏】询问结束后是否还要继续开这一张锦囊的无懈询问 */
     private boolean congjianAwaitingNullify = false;
 

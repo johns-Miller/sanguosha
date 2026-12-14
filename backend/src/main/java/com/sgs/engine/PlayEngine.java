@@ -276,17 +276,20 @@ final class PlayEngine {
         // 张绣【雄乱】：对其使用牌无距离和次数限制；界·魏延【奇谋】：本回合可多用 X 张【杀】
         boolean xiongluanFree = seats.stream().anyMatch(s ->
                 EngineUtils.isXiongluanTarget(g, p, g.playerAt(s)));
+        // 贾诩【乱武】要求的是「使用一张【杀】」，不计入该角色的出杀次数
+        boolean luanwuFree = "乱武".equals(viaSkill);
         int extraSha = EngineUtils.qimouX(g, p)
-                + (p.hasSkill(Skill.TIANYI) && p.isTianyiWin() ? 1 : 0);
+                + (p.hasSkill(Skill.TIANYI) && p.isTianyiWin() ? 1 : 0)
+                + p.getShaExtraLimit();
         boolean infinite = weapon == CardType.ZHUGENU || p.hasSkill(Skill.PAOXIAO)
-                || beifen || limuFree || xingtuFree || xiongluanFree;
+                || beifen || limuFree || xingtuFree || xiongluanFree || luanwuFree;
         if (!infinite && p.getShaUsed() >= 1 + extraSha) {
             boolean nujinInHand = p.getHand().stream().anyMatch(c -> c.getType() == CardType.ZHUGENU);
             throw new IllegalArgumentException(nujinInHand
                     ? "本回合已出过【杀】：手里的【诸葛连弩】要先「使用」装备到武器栏，才能一回合出多张杀"
                     : "本回合已出过【杀】（把【诸葛连弩】装备上、或张飞【咆哮】，才能一回合出多张杀）");
         }
-        if (!xiongluanFree) p.setShaUsed(p.getShaUsed() + 1);
+        if (!xiongluanFree && !luanwuFree) p.setShaUsed(p.getShaUsed() + 1);
 
         // 武神：使用红桃【杀】无距离限制（包括红桃牌当【杀】、红桃【杀】/【火杀】本身）
         boolean wushenHeart = p.hasSkill(Skill.WUSHEN)
@@ -379,7 +382,21 @@ final class PlayEngine {
     /** 【杀】指定目标后：先询问界·徐盛【破军】，再进入出闪流程 */
     static void askShaOrPojun(Game g, Player source, int targetSeat, Card shaCard,
                               List<Integer> rest, CardType shaType, int shaBonus) {
+        askShaOrPojun(g, source, targetSeat, shaCard, rest, shaType, shaBonus, true);
+    }
+
+    /**
+     * @param allowJiandu 是否还要询问庞德【鞬出】（选定后继续走同一个方法，避免重复询问）
+     */
+    static void askShaOrPojun(Game g, Player source, int targetSeat, Card shaCard,
+                              List<Integer> rest, CardType shaType, int shaBonus,
+                              boolean allowJiandu) {
         Player target = g.playerAt(targetSeat);
+        // 庞德【鞬出】：使用【杀】指定目标后，可以弃置其一张牌
+        if (allowJiandu && WarlordSkills.maybeJiandu(g, source, target, shaCard,
+                rest, shaType, shaBonus)) {
+            return;
+        }
         if (NewGeneralSkills.maybePojun(g, source, target, shaCard, rest, shaType, shaBonus)) {
             return;
         }
@@ -392,6 +409,23 @@ final class PlayEngine {
         Player target = g.playerAt(targetSeat);
         if (target == null || !target.isAlive()) {
             nextShaTarget(g, source, shaCard, rest, shaType, shaBonus);
+            return;
+        }
+
+        // 庞德【鞬出】：弃置的是装备牌时，此【杀】不可被【闪】响应
+        if (shaCard != null && g.getJianduShaId() == shaCard.getId()) {
+            g.setJianduShaId(-1);
+            g.log("【鞬出】此【" + shaType.getCn() + "】不可被【闪】响应，【"
+                    + target.getName() + "】直接受到伤害");
+            Pending fp = new Pending();
+            fp.setSourceSeat(source == null ? -1 : source.getSeat());
+            fp.setSourceCard(shaCard);
+            fp.setTargetSeat(target.getSeat());
+            fp.setQueue(rest == null ? new ArrayList<>() : new ArrayList<>(rest));
+            fp.setShaType(shaType);
+            fp.setShaBonus(shaBonus);
+            g.setPending(null);
+            shaHit(g, fp, target);
             return;
         }
 
@@ -897,6 +931,7 @@ final class PlayEngine {
             case PINGXIANG -> doPingxiang(g, p, targets);
             case QIANGXI -> doQiangxi(g, p, cardIds, targets);
             case XIONGLUAN -> doXiongluan(g, p, targets);
+            case DIMENG -> LuSuSkills.dimengStart(g, p, targets);
             case QIMOU -> doQimou(g, p, amount);
             case RUXIAN -> doRuxian(g, p);
             case QUHU -> doQuhu(g, p, cardIds, targets);
@@ -904,6 +939,9 @@ final class PlayEngine {
             case JIUCHI -> RebelSkills.jiuchi(g, p, cardIds, targets);
             case SHUANGXIONG -> RebelSkills.shuangxiong(g, p, cardIds, targets);
             case LIANHUAN -> FourGeneralsSkills.lianhuan(g, p, cardIds, targets);
+            case LUANJI -> ThreeGeneralsSkills.luanji(g, p, cardIds, targets);
+            case DUANLIANG -> ThreeGeneralsSkills.duanliang(g, p, cardIds, targets);
+            case LUANWU -> WarlordSkills.doLuanwu(g, p);
             case QINGGUO -> throw new IllegalArgumentException("【倾国】在需要出【闪】时才能使用，无需主动发动");
             default -> throw new IllegalArgumentException("该技能暂不支持主动发动");
         }
@@ -1799,6 +1837,16 @@ final class PlayEngine {
     static void castTrick(Game g, Player p, Card card, CardType type,
                                   List<Integer> targets, String viaSkill, boolean allowSelf) {
         validateTrickTargets(g, p, type, targets, allowSelf);
+        // 贾诩【帷幕】：不能被选择为黑色锦囊牌的目标（自己贴自己不算，群体锦囊在结算队列里跳过）
+        if (targets != null) {
+            for (Integer s : targets) {
+                Player t = g.playerAt(s);
+                if (WarlordSkills.blocksWeimu(g, p, t, card, type)) {
+                    throw new IllegalArgumentException("【帷幕】" + t.getName()
+                            + " 不能被选择为黑色锦囊牌的目标");
+                }
+            }
+        }
 
         // 群体锦囊打向所有其他存活角色，指向型锦囊打向指定目标
         List<Integer> arrowTo = switch (type) {
@@ -1910,7 +1958,10 @@ final class PlayEngine {
                 boolean limuFree = p.hasSkill(Skill.LIMU) && !p.getJudges().isEmpty()
                         && EngineUtils.inAttackRange(g, p, t);
                 boolean noDistance = p.hasSkill(Skill.QICAI)
-                        || (p.hasSkill(Skill.BEIFEN) && p.isBeifenFree()) || limuFree;
+                        || (p.hasSkill(Skill.BEIFEN) && p.isBeifenFree()) || limuFree
+                        // 徐晃【断粮】：目标手牌数 ≥ 你的手牌数时，对其使用【兵粮寸断】无距离限制
+                        || (type == CardType.BINGLIANG
+                            && ThreeGeneralsSkills.duanliangNoDistance(p, t));
                 if (type == CardType.SHUNSHOU && EngineUtils.distance(g, p, t) > 1 && !noDistance) {
                     throw new IllegalArgumentException("顺手牵羊只能对距离 1 以内的玩家使用");
                 }

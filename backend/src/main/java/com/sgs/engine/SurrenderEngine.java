@@ -45,6 +45,10 @@ final class SurrenderEngine {
         if (g.isDragonTiger()) {
             return p.getRole() == Role.DRAGON ? "DRAGON" : "TIGER";
         }
+        if (g.isDouDizhu()) {
+            // 斗地主：两名农民互为队友，可一起投降；地主独自一方
+            return p.getRole() == Role.LANDLORD ? "LANDLORD" : "FARMER";
+        }
         boolean hasLord = g.getPlayers().stream().anyMatch(x -> x.getRole() == Role.LORD);
         return switch (p.getRole()) {
             case LORD, LOYAL -> hasLord ? "LOYAL_SIDE" : "LOYAL";
@@ -59,6 +63,8 @@ final class SurrenderEngine {
         return switch (key) {
             case "DRAGON" -> "龙队";
             case "TIGER" -> "虎队";
+            case "LANDLORD" -> "地主";
+            case "FARMER" -> "农民";
             case "LOYAL_SIDE" -> "主忠方";
             case "LOYAL" -> "忠臣方";
             case "REBEL" -> "反贼方";

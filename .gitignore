@@ -18,6 +18,12 @@ deploy.ps1
 .env.*
 *.zip
 
+# SQLite（账号 / 欢乐豆数据，随环境生成，不入库）
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
 # Logs / temp
 *.log
 *.tmp

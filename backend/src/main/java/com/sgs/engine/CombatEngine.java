@@ -210,6 +210,10 @@ final class CombatEngine {
                 FourGeneralsSkills.queueJieming(g, target);
             }
         }
+        // 曹丕【放逐】：每次受到伤害后排队询问一次（按伤害事件询问，不按点数）
+        if (amount > 0 && target.hasSkill(Skill.FANGZHU)) {
+            ThreeGeneralsSkills.queueFangzhu(g, target);
+        }
         if (target.hasSkill(Skill.WUHUN) && source != null && source != target
                 && source.isAlive()) {
             source.setNightmareMarks(source.getNightmareMarks() + 1);
@@ -616,6 +620,8 @@ final class CombatEngine {
             if (EngineUtils.isHandLocked(g, q)) continue;
             boolean self = seat == dying.getSeat();
             boolean duanmaiLocked = dying.isDuanmaiActive();
+            // 贾诩【完杀】：他的回合内，不处于濒死状态的其他角色不能使用【桃】
+            boolean wanshaLocked = WarlordSkills.wanshaLocks(g, q, dying);
             // 华佗【急救】：自己的回合外，可以把一张红色牌当【桃】使用
             boolean jijiu = q.hasSkill(Skill.JIJIU) && seat != g.getCurrent();
             List<Integer> ids = q.getUsableCards().stream()
@@ -626,13 +632,21 @@ final class CombatEngine {
                         if (duanmaiLocked) {
                             return self && c.getType() == CardType.JIU;
                         }
+                        // 完杀：非濒死角色不能用【桃】（含【急救】【龙魂】的转化）
+                        if (wanshaLocked) return false;
                         return c.getType() == CardType.TAO
                                 || (self && c.getType() == CardType.JIU)
                                 || (q.hasSkill(Skill.LONGHUN) && c.getSuit() == Suit.HEART)
                                 || (jijiu && c.isRed());
                     })
                     .map(Card::getId).collect(Collectors.toList());
-            if (ids.isEmpty()) continue;
+            if (ids.isEmpty()) {
+                if (wanshaLocked && q.getHand().stream()
+                        .anyMatch(c -> c.getType() == CardType.TAO)) {
+                    g.log("【完杀】" + q.getName() + " 本回合不能使用【桃】救援");
+                }
+                continue;
+            }
 
             pd.setSeat(seat);
             pd.setOptions(ids);
@@ -662,6 +676,11 @@ final class CombatEngine {
             if (dying.isDuanmaiActive() && (!isJiu || p.getSeat() != dying.getSeat())) {
                 throw new IllegalArgumentException("【断脉】" + dying.getName()
                         + " 本回合不能成为【桃】的目标，只能使用【酒】自救");
+            }
+            // 完杀：非濒死角色不能使用【桃】
+            if (!isJiu && WarlordSkills.wanshaLocks(g, p, dying)) {
+                throw new IllegalArgumentException("【完杀】" + p.getName()
+                        + " 在本回合不能使用【桃】");
             }
             useFromHand(g, p, played);
             String what = isJiu ? "【酒】" : "【桃】";
@@ -721,6 +740,9 @@ final class CombatEngine {
         String roleCn = dead.getRole() == null ? "?" : dead.getRole().getCn();
         g.log("💀 【" + dead.getName() + "】（" + roleCn + "）阵亡");
 
+        // 曹丕【行殇】：阵亡角色的手牌 / 装备 / 判定区先收进队列（等死亡结算完再问是否获得），
+        // 收走后 discardAll 只剩【星】【破军】【创】等武将牌旁的牌需要清理
+        ThreeGeneralsSkills.xingshangCapture(g, dead);
         discardAll(g, dead);
         // 神·诸葛亮死亡：其狂风 / 大雾立即失效
         clearDivineEffectsOf(g, dead.getSeat());
@@ -797,10 +819,12 @@ final class CombatEngine {
         all.addAll(p.getStars());
         all.addAll(p.getPojunCards());
         all.addAll(p.getChuangCards());
+        all.addAll(p.getTianCards());
         p.getHand().clear();
         p.getStars().clear();
         p.getPojunCards().clear();
         p.getChuangCards().clear();
+        p.getTianCards().clear();
         p.setWeapon(null);
         p.setArmor(null);
         p.setPlusHorse(null);
@@ -871,6 +895,21 @@ final class CombatEngine {
     }
 
     static boolean checkWin(Game g) {
+        // 斗地主：地主阵亡 → 农民胜；地主必须杀光所有农民才算赢（死一个农民游戏继续）
+        if (g.isDouDizhu()) {
+            Player dz = g.playerAt(g.getDizhuSeat());
+            if (dz != null && !dz.isAlive()) {
+                finish(g, "农民");
+                return true;
+            }
+            boolean farmerAlive = g.getPlayers().stream()
+                    .anyMatch(p -> p.getRole() == Role.FARMER && p.isAlive());
+            if (!farmerAlive) {
+                finish(g, "地主 " + (dz == null ? "" : dz.getName()));
+                return true;
+            }
+            return false;
+        }
         if (g.isDragonTiger()) {
             long dragons = g.getPlayers().stream()
                     .filter(p -> p.isAlive() && p.getRole() == Role.DRAGON).count();
@@ -939,6 +978,8 @@ final class CombatEngine {
         g.setResumePending(null);
         g.setEndPhaseWaiting(false);
         g.log("🏆 游戏结束：" + winner + " 获胜");
+        // 斗地主：结算欢乐豆与战绩（静态钩子，单元测试里没有 Spring 上下文时自动跳过）
+        com.sgs.account.GameSettlement.onGameFinish(g);
         g.touch();
     }
 

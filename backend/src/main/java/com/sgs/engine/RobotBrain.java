@@ -34,7 +34,11 @@ public final class RobotBrain {
             SHENSU, SHENSU_TARGET, JUSHOU, JUSHOU_CHOICE, JIEWEI, POJUN,
             DUANMAI, FENJI, CONGJIAN, KUANGGU, QIMOU, SURRENDER,
             GUHUO_ASK, QUHU_RESP, QUHU_DAMAGE, JIEMING, NIEYU, TIANYI_RESP,
-            SHUANGXIONG, BENGKUI, BAONUE
+            SHUANGXIONG, BENGKUI, BAONUE, FEIYANG,
+            YINGHUN, ZAIQI, JIANDU, LUANWU, XINGSHANG, FANGZHU, SONGWEI,
+            HAOSHI, HAOSHI_GIVE, DIMENG, QIAOBIAN, QIAOBIAN_TAKE, QIAOBIAN_MOVE,
+            TUNTIAN, JIXI,
+            DIZHU_BID
         }
 
         private final Kind kind;
@@ -189,6 +193,56 @@ public final class RobotBrain {
                         targets == null || targets.isEmpty() ? 2 : targets.get(0));
                 case BAONUE -> RebelSkills.baonue(g, seat,
                         targets != null && !targets.isEmpty() && targets.get(0) == 1);
+                // 飞扬：cardId = 要跳过的判定牌，cardIds = 弃置的 2 张手牌（都为空表示放弃）
+                case FEIYANG -> GameEngine.feiyang(g, seat, cardId,
+                        cardIds == null ? List.of() : cardIds);
+                // 英魂：targets = [mode, 目标座位]，空表示不发动
+                case YINGHUN -> GameEngine.yinghun(g, seat,
+                        targets != null && targets.size() >= 2,
+                        targets == null || targets.size() < 2 ? 1 : targets.get(0),
+                        targets == null || targets.size() < 2 ? null : targets.get(1));
+                // 再起：targets 的第一个元素 1 = 发动
+                case ZAIQI -> GameEngine.zaiqi(g, seat,
+                        targets != null && !targets.isEmpty() && targets.get(0) == 1);
+                // 鞬出：cardId 为空表示不发动
+                case JIANDU -> GameEngine.jiandu(g, seat, cardId);
+                // 乱武：cardId / targets[0] 为空表示失去 1 点体力
+                case LUANWU -> GameEngine.luanwu(g, seat, cardId,
+                        targets == null || targets.isEmpty() ? null : targets.get(0));
+                // 行殇 / 颂威：targets 第一个元素 1 = 发动
+                case XINGSHANG -> GameEngine.xingshang(g, seat,
+                        targets != null && !targets.isEmpty() && targets.get(0) == 1);
+                case SONGWEI -> GameEngine.songwei(g, seat,
+                        targets != null && !targets.isEmpty() && targets.get(0) == 1);
+                // 放逐：targets 第一个元素是目标座位，空表示不发动
+                case FANGZHU -> GameEngine.fangzhu(g, seat,
+                        targets == null || targets.isEmpty() ? null : targets.get(0));
+                // 鲁肃【好施】：targets 第一个元素 1 = 多摸两张
+                case HAOSHI -> GameEngine.haoshi(g, seat,
+                        targets != null && !targets.isEmpty() && targets.get(0) == 1);
+                // 鲁肃【好施】交牌：cardIds = 手牌，targets 第一个元素 = 目标座位
+                case HAOSHI_GIVE -> GameEngine.haoshiGive(g, seat,
+                        cardIds == null ? List.of() : cardIds,
+                        targets == null || targets.isEmpty() ? null : targets.get(0));
+                // 鲁肃【缔盟】：cardIds = 要弃置的手牌
+                case DIMENG -> GameEngine.dimeng(g, seat, cardIds == null ? List.of() : cardIds);
+                // 张郃【巧变】：cardIds 为空表示放弃
+                case QIAOBIAN -> GameEngine.qiaobian(g, seat, cardIds == null ? List.of() : cardIds);
+                // 张郃【巧变】拿牌：targets = 目标座位
+                case QIAOBIAN_TAKE -> GameEngine.qiaobianTake(g, seat,
+                        targets == null ? List.of() : targets);
+                // 张郃【巧变】移牌：cardId = 场上的牌，targets 第一个元素 = 目标
+                case QIAOBIAN_MOVE -> GameEngine.qiaobianMove(g, seat, cardId,
+                        targets == null || targets.isEmpty() ? null : targets.get(0));
+                // 邓艾【屯田】：targets 第一个元素 1 = 判定
+                case TUNTIAN -> GameEngine.tuntian(g, seat,
+                        targets != null && !targets.isEmpty() && targets.get(0) == 1);
+                // 邓艾【急袭】：cardId = 【田】，targets 第一个元素 = 目标
+                case JIXI -> GameEngine.jixi(g, seat, cardId,
+                        targets == null || targets.isEmpty() ? null : targets.get(0));
+                // 斗地主叫分：targets 第一个元素是 0/1/2/3
+                case DIZHU_BID -> GameEngine.bid(g, seat,
+                        targets == null || targets.isEmpty() ? 0 : targets.get(0));
             }
         }
 
@@ -215,6 +269,32 @@ public final class RobotBrain {
     private static Move guanxing(Player p, List<Integer> topOrder, List<Integer> bottomOrder) {
         return new Move(Move.Kind.GUANXING, p.getSeat(), p.getPlayerId(), null, null,
                 null, topOrder, bottomOrder);
+    }
+
+    /** 斗地主叫分：targets 第一个元素是分数 */
+    private static Move bid(Player p, int score) {
+        return new Move(Move.Kind.DIZHU_BID, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, List.of(score));
+    }
+
+    /**
+     * 斗地主叫分启发式：杀越多越敢叫（每张 2 分），桃保命（每张 3 分），
+     * 大点数牌也算一点底气；只能叫高于当前最高分的分数，或 0 不叫。
+     */
+    private static int chooseBidScore(Player p, Pending pd) {
+        int sha = 0, tao = 0, big = 0;
+        for (Card c : p.getHand()) {
+            if (c.getType().isSha()) sha++;
+            else if (c.getType() == CardType.TAO) tao++;
+            if (c.getPoint() >= 12) big++;
+        }
+        int strength = sha * 2 + tao * 3 + big;
+        int want = strength >= 12 ? 3 : strength >= 9 ? 2 : strength >= 6 ? 1 : 0;
+        int best = 0;
+        for (Integer o : pd.getOptions()) {
+            if (o > 0 && o <= want && o > best) best = o;
+        }
+        return best;
     }
 
     /**
@@ -342,6 +422,96 @@ public final class RobotBrain {
     /** 董卓【暴虐】：是否判定 */
     private static Move baonue(Player p, boolean active) {
         return new Move(Move.Kind.BAONUE, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, List.of(active ? 1 : 0));
+    }
+
+    private static Move haoshi(Player p, boolean active) {
+        return new Move(Move.Kind.HAOSHI, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, List.of(active ? 1 : 0));
+    }
+
+    private static Move haoshiGive(Player p, List<Integer> cardIds, Integer targetSeat) {
+        return new Move(Move.Kind.HAOSHI_GIVE, p.getSeat(), p.getPlayerId(), null, null,
+                null, cardIds, targetSeat == null ? List.of() : List.of(targetSeat));
+    }
+
+    /** 邓艾【急袭】：把一张【田】当【顺手牵羊】 */
+    private static Move jixi(Player p, int tianCardId, int targetSeat) {
+        return new Move(Move.Kind.JIXI, p.getSeat(), p.getPlayerId(), null, null,
+                tianCardId, null, List.of(targetSeat));
+    }
+
+    private static Move dimeng(Player p, List<Integer> cardIds) {
+        return new Move(Move.Kind.DIMENG, p.getSeat(), p.getPlayerId(), null, null,
+                null, cardIds, null);
+    }
+
+    private static Move qiaobian(Player p, List<Integer> cardIds) {
+        return new Move(Move.Kind.QIAOBIAN, p.getSeat(), p.getPlayerId(), null, null,
+                null, cardIds, null);
+    }
+
+    private static Move qiaobianTake(Player p, List<Integer> seats) {
+        return new Move(Move.Kind.QIAOBIAN_TAKE, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, seats);
+    }
+
+    private static Move qiaobianMove(Player p, Integer cardId, Integer targetSeat) {
+        return new Move(Move.Kind.QIAOBIAN_MOVE, p.getSeat(), p.getPlayerId(), null, null,
+                cardId, null, targetSeat == null ? List.of() : List.of(targetSeat));
+    }
+
+    private static Move tuntian(Player p, boolean active) {
+        return new Move(Move.Kind.TUNTIAN, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, List.of(active ? 1 : 0));
+    }
+
+    private static Move feiyang(Player p, Integer judgeCardId, List<Integer> cardIds) {
+        return new Move(Move.Kind.FEIYANG, p.getSeat(), p.getPlayerId(), null, null,
+                judgeCardId, cardIds, null);
+    }
+
+    /** 孙坚【英魂】：mode=1 令其摸 X 弃 1，mode=2 令其摸 1 弃 X；targetSeat 为空表示放弃 */
+    private static Move yinghun(Player p, Integer mode, Integer targetSeat) {
+        List<Integer> t = (mode == null || targetSeat == null)
+                ? List.of() : List.of(mode, targetSeat);
+        return new Move(Move.Kind.YINGHUN, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, t);
+    }
+
+    /** 孟获【再起】：是否放弃摸牌 */
+    private static Move zaiqi(Player p, boolean active) {
+        return new Move(Move.Kind.ZAIQI, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, List.of(active ? 1 : 0));
+    }
+
+    /** 庞德【鞬出】：弃置目标的一张牌，cardId 为空表示不发动 */
+    private static Move jiandu(Player p, Integer cardId) {
+        return new Move(Move.Kind.JIANDU, p.getSeat(), p.getPlayerId(), null, null,
+                cardId, null, null);
+    }
+
+    /** 贾诩【乱武】：cardId / targetSeat 为空表示失去 1 点体力 */
+    private static Move luanwu(Player p, Integer cardId, Integer targetSeat) {
+        return new Move(Move.Kind.LUANWU, p.getSeat(), p.getPlayerId(), null, null,
+                cardId, null, targetSeat == null ? List.of() : List.of(targetSeat));
+    }
+
+    /** 曹丕【行殇】：是否获得阵亡角色的牌 */
+    private static Move xingshang(Player p, boolean active) {
+        return new Move(Move.Kind.XINGSHANG, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, List.of(active ? 1 : 0));
+    }
+
+    /** 曹丕【放逐】：targetSeat 为空表示不发动 */
+    private static Move fangzhu(Player p, Integer targetSeat) {
+        return new Move(Move.Kind.FANGZHU, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, targetSeat == null ? List.of() : List.of(targetSeat));
+    }
+
+    /** 曹丕【颂威】：是否令主公摸牌 */
+    private static Move songwei(Player p, boolean active) {
+        return new Move(Move.Kind.SONGWEI, p.getSeat(), p.getPlayerId(), null, null,
                 null, null, List.of(active ? 1 : 0));
     }
 
@@ -674,10 +844,12 @@ public final class RobotBrain {
 
             // 龙虎斗阵营全公开（1/4 号位为龙、2/3 号位为虎），机器人直接按阵营找敌人
             boolean dragonTiger = g.isDragonTiger();
+            // 斗地主：地主 / 农民身份全公开，电脑直接按阵营找敌人
+            boolean openRoles = dragonTiger || g.isDouDizhu();
             for (Player p : g.getPlayers()) {
                 int s = p.getSeat();
                 // 主公与已阵亡/退出者身份公开；自己的身份当然已知。
-                if (dragonTiger || p.getRole() == Role.LORD || !p.isAlive() || p == me) {
+                if (openRoles || p.getRole() == Role.LORD || !p.isAlive() || p == me) {
                     known[s] = p.getRole();
                 }
                 if (known[s] != null) side[s] = sideOfKnownRole(known[s]);
@@ -837,6 +1009,10 @@ public final class RobotBrain {
         if (a == Role.DRAGON || a == Role.TIGER) {
             return b != a;
         }
+        // 斗地主：地主 vs 农民，另一边全是敌人
+        if (a == Role.LANDLORD || a == Role.FARMER) {
+            return b != a;
+        }
         if (a == Role.SPY) {
             if (b == Role.REBEL) return true;
             return alive <= 2 && b != Role.SPY;
@@ -853,16 +1029,29 @@ public final class RobotBrain {
 
     // ==================== 入口 ====================
 
+    /** 电脑选将：自由模式随机挑一个，其他模式固定取第一个候选 */
+    private static String robotGeneral(Game g, Player p) {
+        return g.isFreeMode()
+                ? p.getCandidates().get(ThreadLocalRandom.current().nextInt(p.getCandidates().size()))
+                : p.getCandidates().get(0);
+    }
+
     /** 该电脑玩家此刻该做什么；null 表示无需动作（等待真人）。 */
     public static Move next(Game g) {
         if (g.getStatus() == GameStatus.CHOOSING) {
+            Player lord = g.getPlayers().stream()
+                    .filter(x -> x.getRole() == Role.LORD)
+                    .findFirst().orElse(null);
+            // 身份局：主公没选完之前，其他电脑必须等待（主公是真人时，整桌都等真人）
+            if (lord != null && !lord.isGeneralPicked()) {
+                if (lord.isRobot() && !lord.getCandidates().isEmpty()) {
+                    return choose(lord, robotGeneral(g, lord));
+                }
+                return null;
+            }
             for (Player p : g.getPlayers()) {
                 if (p.isRobot() && !p.isGeneralPicked() && !p.getCandidates().isEmpty()) {
-                    // 自由模式下候选是全部武将，电脑随机挑一个，方便一次试多个武将
-                    String general = g.isFreeMode()
-                            ? p.getCandidates().get(ThreadLocalRandom.current().nextInt(p.getCandidates().size()))
-                            : p.getCandidates().get(0);
-                    return choose(p, general);
+                    return choose(p, robotGeneral(g, p));
                 }
             }
             return null;
@@ -1030,6 +1219,9 @@ public final class RobotBrain {
                 // 初始手牌里几乎没有能立刻保命 / 输出的牌时才换一批
                 return mulligan(who, startingHandValue(who) <= 1);
             }
+            if (pd.getType() == Pending.Type.DIZHU_BID) {
+                return bid(who, chooseBidScore(who, pd));
+            }
             if (pd.getType() == Pending.Type.XIONGMU_START) {
                 return xiongmStart(who, true);
             }
@@ -1082,6 +1274,151 @@ public final class RobotBrain {
             if (pd.getType() == Pending.Type.BAONUE) {
                 return baonue(who, true);
             }
+            if (pd.getType() == Pending.Type.FEIYANG) {
+                // 判定区有闪电 / 多张延时锦囊、且手牌宽裕时才发动；弃最便宜的两张
+                boolean lightning = who.getJudges().stream().anyMatch(c ->
+                        c.getShowType() == CardType.SHANDIAN
+                                || c.getShowType() == CardType.DASHANDIAN);
+                boolean worth = who.getHand().size() >= 2
+                        && (lightning || who.getJudges().size() >= 2 || who.getHand().size() >= 5);
+                if (!worth) return feiyang(who, null, List.of());
+                // 优先跳过最危险的判定：闪电 / 大闪电 > 乐不思蜀 > 兵粮寸断
+                Card skip = who.getJudges().stream()
+                        .min(Comparator.comparingInt(c -> switch (c.getShowType()) {
+                            case SHANDIAN, DASHANDIAN -> 0;
+                            case LEIBU -> 1;
+                            case BINGLIANG -> 2;
+                            default -> 3;
+                        })).orElse(null);
+                List<Integer> ids = who.getHand().stream()
+                        .sorted(Comparator.comparingInt((Card c) -> valueOf(c.getType())))
+                        .limit(2).map(Card::getId).collect(Collectors.toList());
+                return skip != null && ids.size() == 2
+                        ? feiyang(who, skip.getId(), ids) : feiyang(who, null, List.of());
+            }
+            if (pd.getType() == Pending.Type.HAOSHI) {
+                // 队友手牌少时多摸两张分牌；否则正常摸牌
+                boolean allyLow = g.getPlayers().stream().anyMatch(t -> t != null && t.isAlive()
+                        && t.getSeat() != who.getSeat() && !RoleRead.of(g, who).isEnemy(g, t)
+                        && t.getHand().size() <= 2);
+                return haoshi(who, allyLow && who.getHand().size() >= 3);
+            }
+            if (pd.getType() == Pending.Type.HAOSHI_GIVE) {
+                int need = Math.max(1, pd.getNeed());
+                List<Integer> ids = who.getHand().stream()
+                        .sorted(Comparator.comparingInt((Card c) -> valueOf(c.getType())))
+                        .limit(need).map(Card::getId).collect(Collectors.toList());
+                Integer to = pd.getSeatOptions() == null || pd.getSeatOptions().isEmpty()
+                        ? null : pd.getSeatOptions().get(0);
+                return haoshiGive(who, ids, to);
+            }
+            if (pd.getType() == Pending.Type.DIMENG) {
+                int need = Math.max(0, pd.getNeed());
+                List<Integer> ids = who.getHand().stream()
+                        .sorted(Comparator.comparingInt((Card c) -> valueOf(c.getType())))
+                        .limit(need).map(Card::getId).collect(Collectors.toList());
+                return dimeng(who, ids);
+            }
+            if (pd.getType() == Pending.Type.QIAOBIAN) {
+                Phase ph = g.getPhase();
+                boolean accept = false;
+                if (ph == Phase.JUDGE) accept = !who.getJudges().isEmpty() && who.getHand().size() >= 3;
+                else if (ph == Phase.DRAW) accept = who.getHand().size() >= 2
+                        && g.getPlayers().stream().anyMatch(t -> t != null && t.isAlive()
+                        && t.getSeat() != who.getSeat() && !t.getHand().isEmpty());
+                else if (ph == Phase.DISCARD) {
+                    int limit = Math.max(0, who.getHp());
+                    accept = who.getHand().size() >= limit + 2 && who.getHand().size() >= 2;
+                }
+                if (!accept) return qiaobian(who, List.of());
+                Card cost = who.getHand().stream()
+                        .min(Comparator.comparingInt((Card c) -> valueOf(c.getType()))).orElse(null);
+                return qiaobian(who, cost == null ? List.of() : List.of(cost.getId()));
+            }
+            if (pd.getType() == Pending.Type.QIAOBIAN_TAKE) {
+                List<Integer> seats = new ArrayList<>();
+                RoleRead rr = RoleRead.of(g, who);
+                for (Integer s : pd.getOptions()) {
+                    Player t = g.playerAt(s);
+                    if (t != null && t.isAlive() && !t.getHand().isEmpty()
+                            && rr.isEnemy(g, t)) seats.add(s);
+                }
+                if (seats.isEmpty()) {
+                    for (Integer s : pd.getOptions()) {
+                        Player t = g.playerAt(s);
+                        if (t != null && t.isAlive() && !t.getHand().isEmpty()) seats.add(s);
+                    }
+                }
+                return qiaobianTake(who, seats.stream().limit(2).collect(Collectors.toList()));
+            }
+            if (pd.getType() == Pending.Type.QIAOBIAN_MOVE) {
+                // 电脑不主动移牌，直接放弃
+                return qiaobianMove(who, null, null);
+            }
+            if (pd.getType() == Pending.Type.TUNTIAN) {
+                return tuntian(who, true);
+            }
+            if (pd.getType() == Pending.Type.YINGHUN) {
+                // 英魂：优先让手牌最多的敌人弃 X 张；没有敌人就帮手牌最少的队友摸 X 张
+                Player enemy = null;
+                Player ally = null;
+                for (Integer s : pd.getSeatOptions()) {
+                    Player x = g.playerAt(s);
+                    if (x == null || !x.isAlive()) continue;
+                    if (RoleRead.of(g, who).isEnemy(g, x)) {
+                        if (enemy == null || x.getHandCount() > enemy.getHandCount()) enemy = x;
+                    } else if (ally == null || x.getHandCount() < ally.getHandCount()) {
+                        ally = x;
+                    }
+                }
+                if (enemy != null) return yinghun(who, 2, enemy.getSeat());
+                if (ally != null) return yinghun(who, 1, ally.getSeat());
+                return yinghun(who, null, null);
+            }
+            if (pd.getType() == Pending.Type.ZAIQI) {
+                int lost = Math.max(0, who.getMaxHp() - who.getHp());
+                return zaiqi(who, lost >= 2 || who.getHp() <= 2);
+            }
+            if (pd.getType() == Pending.Type.JIANDU) {
+                Player jt = pd.getTargetSeat() >= 0 ? g.playerAt(pd.getTargetSeat()) : null;
+                if (jt == null || !RoleRead.of(g, who).isEnemy(g, jt)) return jiandu(who, null);
+                List<Integer> jopts = pd.getOptions() == null ? List.of() : pd.getOptions();
+                // 优先弃装备：这样这一刀不能被【闪】响应
+                Integer pick = jopts.isEmpty() ? null : jopts.get(0);
+                if (pick == null && pd.getNeed() > 0) pick = -1;
+                return jiandu(who, pick);
+            }
+            if (pd.getType() == Pending.Type.LUANWU) {
+                List<Integer> lopts = pd.getOptions() == null ? List.of() : pd.getOptions();
+                if (lopts.isEmpty()) return luanwu(who, null, null);
+                Integer ltarget = null;
+                for (Integer s : pd.getSeatOptions()) {
+                    Player t = g.playerAt(s);
+                    if (t == null || !t.isAlive()) continue;
+                    if (!EngineUtils.inAttackRange(g, who, t)) continue;
+                    if (EngineUtils.cannotBeShaTarget(t)) continue;
+                    if (t.hasSkill(Skill.KONGCHENG) && t.getHand().isEmpty()) continue;
+                    ltarget = s;
+                    if (RoleRead.of(g, who).isEnemy(g, t)) break;
+                }
+                if (ltarget == null) return luanwu(who, null, null);
+                return luanwu(who, lopts.get(0), ltarget);
+            }
+            if (pd.getType() == Pending.Type.XINGSHANG) {
+                return xingshang(who, true);
+            }
+            if (pd.getType() == Pending.Type.SONGWEI) {
+                return songwei(who, true);
+            }
+            if (pd.getType() == Pending.Type.FANGZHU) {
+                Player best = null;
+                for (Integer s : pd.getSeatOptions()) {
+                    Player x = g.playerAt(s);
+                    if (x == null || !x.isAlive() || !RoleRead.of(g, who).isEnemy(g, x)) continue;
+                    if (best == null || x.getHandCount() < best.getHandCount()) best = x;
+                }
+                return fangzhu(who, best == null ? null : best.getSeat());
+            }
             if (pd.getType() == Pending.Type.GUHUO_ASK) {
                 // 电脑倾向质疑；即便质疑错也只是失去 1 点体力
                 return guhuoAsk(who, true);
@@ -1117,7 +1454,10 @@ public final class RobotBrain {
                     }
                     if (best != null) target = best.getSeat();
                 }
-                return jieming(who, target);
+                // 自己手牌已满且没有合适队友时：退到第一个可选项，仍无则放弃
+                List<Integer> opts = pd.getSeatOptions() == null ? List.of() : pd.getSeatOptions();
+                if (!opts.contains(target)) target = opts.isEmpty() ? -1 : opts.get(0);
+                return jieming(who, target < 0 ? null : target);
             }
             if (pd.getType() == Pending.Type.NIEYU) {
                 return nieyu(who, true);
@@ -1163,6 +1503,10 @@ public final class RobotBrain {
             }
             if (pd.getType() == Pending.Type.YIJI) {
                 return yiji(who, null, null);
+            }
+            // 斗地主叫分：兜底不叫
+            if (pd.getType() == Pending.Type.DIZHU_BID) {
+                return bid(who, 0);
             }
             // 新增武将的安全兜底：一律放弃 / 给合法值，保证对局不会卡住
             if (pd.getType() == Pending.Type.DUANMAI) {
@@ -1270,6 +1614,37 @@ public final class RobotBrain {
             if (pd.getType() == Pending.Type.BAONUE) {
                 return baonue(who, true);
             }
+            if (pd.getType() == Pending.Type.FEIYANG) {
+                return feiyang(who, null, List.of());
+            }
+            if (pd.getType() == Pending.Type.HAOSHI) {
+                return haoshi(who, false);
+            }
+            if (pd.getType() == Pending.Type.HAOSHI_GIVE) {
+                int need = Math.max(1, pd.getNeed());
+                List<Integer> ids = who.getHand().stream().limit(need)
+                        .map(Card::getId).collect(Collectors.toList());
+                Integer to = pd.getSeatOptions() == null || pd.getSeatOptions().isEmpty()
+                        ? null : pd.getSeatOptions().get(0);
+                return haoshiGive(who, ids, to);
+            }
+            if (pd.getType() == Pending.Type.DIMENG) {
+                List<Integer> ids = who.getHand().stream().limit(Math.max(0, pd.getNeed()))
+                        .map(Card::getId).collect(Collectors.toList());
+                return dimeng(who, ids);
+            }
+            if (pd.getType() == Pending.Type.QIAOBIAN) {
+                return qiaobian(who, List.of());
+            }
+            if (pd.getType() == Pending.Type.QIAOBIAN_TAKE) {
+                return qiaobianTake(who, List.of());
+            }
+            if (pd.getType() == Pending.Type.QIAOBIAN_MOVE) {
+                return qiaobianMove(who, null, null);
+            }
+            if (pd.getType() == Pending.Type.TUNTIAN) {
+                return tuntian(who, false);
+            }
             if (pd.getType() == Pending.Type.GUHUO_ASK) {
                 return guhuoAsk(who, false);
             }
@@ -1285,7 +1660,8 @@ public final class RobotBrain {
                 return pd.getSeatOptions().isEmpty() ? null : quhuDamage(who, pd.getSeatOptions().get(0));
             }
             if (pd.getType() == Pending.Type.JIEMING) {
-                return jieming(who, who.getSeat());
+                List<Integer> opts = pd.getSeatOptions() == null ? List.of() : pd.getSeatOptions();
+                return jieming(who, opts.isEmpty() ? null : opts.get(0));
             }
             if (pd.getType() == Pending.Type.NIEYU) {
                 return nieyu(who, true);
@@ -1323,7 +1699,31 @@ public final class RobotBrain {
         List<Card> hand = all.stream()
                 .filter(c -> !(p.hasSkill(Skill.WUSHEN) && c.getSuit() == Suit.HEART
                         && !c.getType().isSha()))
+                // 张绣【雄乱】废除判定区后，闪电 / 大闪电无法再放进判定区
+                .filter(c -> !(p.isJudgeDisabled()
+                        && (c.getType() == CardType.SHANDIAN || c.getType() == CardType.DASHANDIAN)))
                 .collect(Collectors.toList());
+        // 鲁肃【缔盟】：把敌人手里的大牌换给手牌最少的队友
+        if (p.hasSkill(Skill.DIMENG) && !p.isDimengUsed()) {
+            RoleRead rr = RoleRead.of(g, p);
+            Player ally = null;
+            Player enemy = null;
+            for (Player t : g.getPlayers()) {
+                if (t == null || !t.isAlive() || t.getSeat() == p.getSeat()) continue;
+                if (rr.isEnemy(g, t)) {
+                    if (enemy == null || t.getHand().size() > enemy.getHand().size()) enemy = t;
+                } else {
+                    if (ally == null || t.getHand().size() < ally.getHand().size()) ally = t;
+                }
+            }
+            if (ally != null && enemy != null) {
+                int x = Math.abs(enemy.getHand().size() - ally.getHand().size());
+                if (x >= 1 && x <= p.getHand().size()
+                        && enemy.getHand().size() >= ally.getHand().size() + 2) {
+                    return skill(p, "DIMENG", List.of(enemy.getSeat(), ally.getSeat()));
+                }
+            }
+        }
         // 苦肉：体力 ≥3、手里没【桃】且缺【杀】（或手牌很少）时压 1 点血摸两张，
         // 最多把自己压到 2 点体力，不会把自己压进濒死；手里捏着【桃】时不苦肉，避免摸完再吃桃来回折腾
         if (p.hasSkill(Skill.KUROU) && p.getHp() >= 3
@@ -1387,6 +1787,11 @@ public final class RobotBrain {
                 return skill(p, "XIONGLUAN", List.of(xt.getSeat()));
             }
         }
+        // 乱武：限定技，场上还有其他角色时就发动，逼迫全场出【杀】或掉血
+        if (p.hasSkill(Skill.LUANWU) && !p.isLuanwuUsed()
+                && g.getPlayers().stream().anyMatch(x -> x.isAlive() && x.getSeat() != p.getSeat())) {
+            return skill(p, "LUANWU", List.of());
+        }
         // 奇谋：手里有【杀】、体力 >1 时失去至多 2 点体力换距离 / 出杀次数
         if (p.hasSkill(Skill.QIMOU) && !p.isQimouUsed() && p.getHp() > 1
                 && hand.stream().anyMatch(c -> c.getType().isSha())) {
@@ -1436,16 +1841,19 @@ public final class RobotBrain {
                     .filter(c -> c.getSuit() == Suit.HEART && !c.getType().isSha())
                     .findFirst().orElse(null);
             if (wt != null && heart != null) {
-                return skill(p, "WUSHEN", List.of(wt.getSeat()));
+                // 武神必须指定具体哪张红桃手牌当【杀】，否则引擎会判非法
+                return skill(p, "WUSHEN", List.of(heart.getId()), List.of(wt.getSeat()));
             }
         }
 
         // 1. 受伤先吃桃
         Card tao = firstOf(hand, CardType.TAO);
-        if (tao != null && p.isWounded()) return play(p, tao.getId(), List.of());
+        if (tao != null && p.isWounded() && !p.isDuanmaiActive()) {
+            return play(p, tao.getId(), List.of());
+        }
 
-        // 2. 装备：对应槽位空着就穿
-        Card equip = pickEquip(p, hand);
+        // 2. 装备：对应槽位空着就穿（雄乱废除装备区后不能再穿，否则会触发非法操作）
+        Card equip = p.isEquipDisabled() ? null : pickEquip(p, hand);
         if (equip != null) return play(p, equip.getId(), List.of());
 
         // 3. 无中生有
@@ -1478,14 +1886,19 @@ public final class RobotBrain {
         // 8. 决斗：手里有富余才拼
         Card juedou = firstOf(hand, CardType.JUEDOU);
         if (juedou != null && !enemies.isEmpty() && hand.size() >= 3) {
-            Player t = weakest(enemies);
-            return play(p, juedou.getId(), List.of(t.getSeat()));
+            Card card = juedou;
+            Player t = weakest(enemies.stream()
+                    .filter(x -> !WarlordSkills.blocksWeimu(g, p, x, card, card.getType()))
+                    .collect(Collectors.toList()));
+            if (t != null) return play(p, juedou.getId(), List.of(t.getSeat()));
         }
 
         // 9. 火攻：目标要有手牌
         Card huogong = firstOf(hand, CardType.HUOGONG);
         if (huogong != null) {
-            Player t = enemies.stream().filter(x -> !x.getHand().isEmpty())
+            Player t = enemies.stream()
+                    .filter(x -> !WarlordSkills.blocksWeimu(g, p, x, huogong, huogong.getType()))
+                    .filter(x -> !x.getHand().isEmpty())
                     .max(Comparator.comparingInt(Player::getHp)).orElse(null);
             if (t != null) return play(p, huogong.getId(), List.of(t.getSeat()));
         }
@@ -1495,6 +1908,7 @@ public final class RobotBrain {
         if (jieda != null) {
             for (Player holder : enemies) {
                 if (holder.getWeapon() == null) continue;
+                if (WarlordSkills.blocksWeimu(g, p, holder, jieda, jieda.getType())) continue;
                 Player victim = enemies.stream()
                         .filter(x -> x.getSeat() != holder.getSeat())
                         .filter(x -> GameEngine.inAttackRange(g, holder, x))
@@ -1512,6 +1926,7 @@ public final class RobotBrain {
         Card shunshou = firstOf(hand, CardType.SHUNSHOU);
         if (shunshou != null) {
             Player t = enemies.stream().filter(x -> !x.hasSkill(Skill.QIANXUN))
+                    .filter(x -> !WarlordSkills.blocksWeimu(g, p, x, shunshou, shunshou.getType()))
                     .filter(x -> GameEngine.distance(g, p, x) <= 1
                             && (!x.getHand().isEmpty() || !x.getAllEquips().isEmpty()
                                 || !x.getJudges().isEmpty()))
@@ -1522,7 +1937,9 @@ public final class RobotBrain {
         // 11. 过河拆桥
         Card guohe = firstOf(hand, CardType.GUOHE);
         if (guohe != null) {
-            Player t = enemies.stream().filter(x -> !x.getHand().isEmpty()
+            Player t = enemies.stream()
+                    .filter(x -> !WarlordSkills.blocksWeimu(g, p, x, guohe, guohe.getType()))
+                    .filter(x -> !x.getHand().isEmpty()
                             || !x.getAllEquips().isEmpty() || !x.getJudges().isEmpty())
                     .findFirst().orElse(null);
             if (t != null) return play(p, guohe.getId(), List.of(t.getSeat()));
@@ -1532,6 +1949,8 @@ public final class RobotBrain {
         Card leibu = firstOf(hand, CardType.LEIBU);
         if (leibu != null) {
             Player t = enemies.stream().filter(x -> !x.hasSkill(Skill.QIANXUN))
+                    .filter(x -> !x.isJudgeDisabled())
+                    .filter(x -> !WarlordSkills.blocksWeimu(g, p, x, leibu, leibu.getType()))
                     .filter(x -> x.getJudges().stream()
                             .noneMatch(c -> c.getShowType() == CardType.LEIBU))
                     .findFirst().orElse(null);
@@ -1542,6 +1961,8 @@ public final class RobotBrain {
         Card bingliang = firstOf(hand, CardType.BINGLIANG);
         if (bingliang != null) {
             Player t = enemies.stream()
+                    .filter(x -> !x.isJudgeDisabled())
+                    .filter(x -> !WarlordSkills.blocksWeimu(g, p, x, bingliang, bingliang.getType()))
                     .filter(x -> GameEngine.distance(g, p, x) <= 1)
                     .filter(x -> x.getJudges().stream()
                             .noneMatch(c -> c.getShowType() == CardType.BINGLIANG))
@@ -1561,13 +1982,18 @@ public final class RobotBrain {
         if (tie != null) {
             boolean elemental = hand.stream()
                     .anyMatch(c -> c.getType() == CardType.HUOSHA || c.getType() == CardType.LEISHA);
-            List<Player> targets = enemies.stream().filter(x -> !x.isChained()).limit(2)
+            List<Player> targets = enemies.stream()
+                    .filter(x -> !WarlordSkills.blocksWeimu(g, p, x, tie, tie.getType()))
+                    .filter(x -> !x.isChained()).limit(2)
                     .collect(Collectors.toList());
             if (elemental && targets.size() == 2) {
                 return play(p, tie.getId(),
                         targets.stream().map(Player::getSeat).collect(Collectors.toList()));
             }
-            if (hand.size() >= 5) return recast(p, tie.getId());
+            // 重铸只接受手牌，粮（木牛流马）不能重铸
+            if (hand.size() >= 5 && p.getHand().stream().anyMatch(c -> c.getId() == tie.getId())) {
+                return recast(p, tie.getId());
+            }
         }
 
         // 16. 大闪电：只有一张，判定只认黑桃 9，命中劈 8 血。轮次越早布置越容易劈到别人
@@ -1615,9 +2041,20 @@ public final class RobotBrain {
             }
         }
 
+        // 急袭：有【田】且距离 1 内有有牌敌人时，把一张【田】当【顺手牵羊】用掉
+        if (p.hasSkill(Skill.JIXI) && !p.getTianCards().isEmpty()) {
+            Player victim = enemies.stream()
+                    .filter(x -> EngineUtils.distance(g, p, x) <= 1)
+                    .filter(x -> !x.getHand().isEmpty() || !x.getAllEquips().isEmpty()
+                            || !x.getJudges().isEmpty())
+                    .findFirst().orElse(null);
+            if (victim != null) return jixi(p, p.getTianCards().get(0).getId(), victim.getSeat());
+        }
+
         // 爵制：手牌富余时用两张最不值钱的牌换一张随机点数牌，反复发动直到手牌回到 4 张
-        if (p.hasSkill(Skill.JUECHI) && hand.size() >= 5) {
-            List<Card> sorted = new ArrayList<>(hand);
+        if (p.hasSkill(Skill.JUECHI) && p.getHand().size() >= 5) {
+            // 爵制只能弃置自己的手牌或装备牌，不能用木牛流马的粮
+            List<Card> sorted = new ArrayList<>(p.getHand());
             sorted.sort(Comparator.comparingInt((Card c) -> valueOf(c.getType()))
                     .thenComparingInt(Card::getPoint));
             List<Integer> ids = sorted.stream().limit(2).map(Card::getId)
@@ -1647,12 +2084,12 @@ public final class RobotBrain {
 
     private static boolean canUseSha(Player p) {
         if (infiniteSha(p)) return true;
-        if (p.getShaUsed() < 1) return true;
+        if (p.getShaUsed() < 1 + p.getShaExtraLimit()) return true;
         return p.getUsableCards().stream().anyMatch(c -> xingtuFreeSha(p, c));
     }
 
     private static Card bestSha(Player p, List<Card> hand) {
-        boolean blocked = p.getShaUsed() >= 1 && !infiniteSha(p);
+        boolean blocked = p.getShaUsed() >= 1 + p.getShaExtraLimit() && !infiniteSha(p);
         Card normal = null;
         for (Card c : hand) {
             if (c.getType() != CardType.SHA && c.getType() != CardType.HUOSHA
@@ -1817,6 +2254,8 @@ public final class RobotBrain {
     // ==================== 响应 ====================
 
     private static Move respondTo(Game g, Player p, Pending pd, RoleRead read) {
+        // 张绣【雄乱】封锁手牌：手牌不能使用 / 打出，直接放弃响应
+        if (EngineUtils.isHandLocked(g, p)) return respond(p, null);
         List<Integer> options = pd.getOptions() == null ? List.of() : pd.getOptions();
 
         switch (pd.getType()) {
@@ -1837,7 +2276,8 @@ public final class RobotBrain {
             }
             case TAO -> {
                 Player dying = pd.getTargetSeat() >= 0 ? g.playerAt(pd.getTargetSeat()) : null;
-                boolean shouldSave = dying != null
+                // 妖·周泰【断脉】：本回合不能成为【桃】的目标，别再尝试救
+                boolean shouldSave = dying != null && !dying.isDuanmaiActive()
                         && (dying.getSeat() == p.getSeat() || !read.isEnemy(g, dying));
                 if (shouldSave && !options.isEmpty()) return respond(p, options.get(0));
                 return respond(p, null);

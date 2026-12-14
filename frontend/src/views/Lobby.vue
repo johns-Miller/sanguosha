@@ -5,7 +5,23 @@
     <div class="content">
       <div class="brand">
         <p class="sub">身 份 局 · 同 桌 对 战</p>
-        <p class="desc">2-5 人 · 主公 / 忠臣 / 反贼 / 内奸</p>
+        <p class="desc">2-5 人 · 主公 / 忠臣 / 反贼 / 内奸 ｜ 斗地主 3 人 · 欢乐豆对局</p>
+      </div>
+
+      <div class="account">
+        <template v-if="user">
+          <span class="acc-name">{{ user.nickname || user.username }}</span>
+          <span class="acc-beans" :class="{ neg: user.beans < 0 }">
+            欢乐豆 {{ user.beans }}<template v-if="user.beans < 0">（欠豆）</template>
+          </span>
+          <el-button link type="primary" size="small" @click="openRecords">战绩</el-button>
+          <el-button v-if="user.beans < 1000" link type="warning" size="small" @click="doRelief">领救济</el-button>
+          <el-button link size="small" @click="doLogout">退出</el-button>
+        </template>
+        <template v-else>
+          <span class="acc-guest">未登录：身份局 / 龙虎斗可直接玩，斗地主需要登录</span>
+          <el-button link type="primary" size="small" @click="goLogin">登录 / 注册</el-button>
+        </template>
       </div>
 
       <div class="panel">
@@ -21,10 +37,17 @@
           <el-radio-group v-model="gameMode" size="small">
             <el-radio-button value="IDENTITY">身份局</el-radio-button>
             <el-radio-button value="DRAGON_TIGER">龙虎斗 2v2</el-radio-button>
+            <el-radio-button value="DOU_DIZHU">斗地主</el-radio-button>
           </el-radio-group>
         </div>
         <p v-if="gameMode === 'DRAGON_TIGER'" class="mode-tip">
           固定 4 人：1 号位与 4 号位为【龙】，2 号位与 3 号位为【虎】；队友分坐两端，一方两人全部阵亡即败
+        </p>
+        <p v-if="gameMode === 'DOU_DIZHU'" class="mode-tip">
+          固定 3 人：发牌后依次叫分抢地主（0/1/2/3 分），最高分当地主，地主先手、
+          体力上限 +1、多摸 1 张，并拥有【飞扬】【跋扈】；地主阵亡则农民胜，
+          地主必须杀光两名农民才算胜（死一名农民游戏继续）。
+          每局底注 1000 欢乐豆，叫分即倍数（地主输赢翻倍），需登录后开房。
         </p>
         <div class="mode-row">
           <span class="mode-label">武将池</span>
@@ -45,11 +68,17 @@
             <span class="bot-tip">电脑自动出牌，随时开局</span>
           </div>
           <div class="bot-row">
-            <el-select v-model="botTotal" size="large" class="bot-select" :disabled="gameMode === 'DRAGON_TIGER'">
+            <el-select v-model="botTotal" size="large" class="bot-select"
+                       :disabled="gameMode === 'DRAGON_TIGER' || gameMode === 'DOU_DIZHU'">
               <el-option
                 v-if="gameMode === 'DRAGON_TIGER'"
                 :value="4"
                 label="4 人局 · 你 + 3 个电脑（龙虎斗）"
+              />
+              <el-option
+                v-if="gameMode === 'DOU_DIZHU'"
+                :value="3"
+                label="3 人局 · 你 + 2 个电脑（斗地主）"
               />
               <el-option
                 v-for="n in [2, 3, 4, 5]"
@@ -63,7 +92,7 @@
               开始
             </el-button>
           </div>
-          <el-checkbox v-model="freeMode" class="bot-free">
+          <el-checkbox v-if="gameMode !== 'DOU_DIZHU'" v-model="freeMode" class="bot-free">
             自由模式：全部武将任选（测试武将用）
           </el-checkbox>
         </div>
@@ -98,12 +127,37 @@
           <span class="host">房主 {{ r.host }}</span>
           <span class="cnt">{{ r.playerCount }}/{{ r.maxPlayers }} 人<em v-if="r.robotCount"> · 电脑{{ r.robotCount }}</em></span>
           <span v-if="r.dragonTiger" class="free-tag mode-tag">龙虎斗</span>
+          <span v-if="r.douDizhu" class="free-tag mode-tag">斗地主</span>
           <span v-if="r.generalPool && r.generalPool !== 'CLASSIC'" class="free-tag mode-tag">{{ r.generalPoolCn }}</span>
           <span v-if="r.freeMode" class="free-tag">自由</span>
           <span class="st" :class="r.status">{{ r.statusCn }}</span>
           <el-button link type="primary" class="watch-btn" @click.stop="doWatch(r.roomId)">观战</el-button>
         </div>
       </div>
+
+      <el-dialog v-model="recordsVisible" title="斗地主战绩" width="520px">
+        <div v-if="recordList.length === 0" class="rec-empty">还没有斗地主战绩，先来一局吧</div>
+        <el-table v-else :data="recordList" size="small" max-height="360">
+          <el-table-column prop="role" label="身份" width="70" />
+          <el-table-column label="结果" width="70">
+            <template #default="{ row }">
+              <span :class="row.result === 'WIN' ? 'rec-win' : 'rec-lose'">
+                {{ row.result === 'WIN' ? '胜' : '负' }}
+              </span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="base_score" label="底分" width="70" />
+          <el-table-column label="欢乐豆" width="90">
+            <template #default="{ row }">
+              <span :class="row.delta >= 0 ? 'rec-win' : 'rec-lose'">
+                {{ row.delta >= 0 ? '+' : '' }}{{ row.delta }}
+              </span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="room_id" label="房间" width="90" />
+          <el-table-column prop="created_at" label="时间" />
+        </el-table>
+      </el-dialog>
 
       <div class="rules">
         基本牌：杀 / 闪 / 桃　｜　锦囊：决斗、过河拆桥、顺手牵羊、无中生有、南蛮入侵、万箭齐发、桃园结义、五谷丰登
@@ -120,6 +174,8 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { createRoom, joinRoom, listRooms } from '../api/game'
 import { getPlayerId, getSavedName, saveName } from '../utils/player'
+import { clearAuth, getToken, getUser, saveUser } from '../utils/auth'
+import { me as fetchMe, records as fetchRecords, relief as claimRelief } from '../api/auth'
 
 const router = useRouter()
 const playerId = getPlayerId()
@@ -134,6 +190,10 @@ const gameMode = ref('IDENTITY')
 /** 自由模式：全部武将任选，方便逐个试技能 */
 const freeMode = ref(false)
 /** 武将池：CLASSIC 经典（稀有按概率混入）/ STANDARD 标准（只有普通将）/ GODS 诸神之战（只有稀有将） */
+/** 登录账号（斗地主需要）；未登录为 null */
+const user = ref(getUser())
+const recordsVisible = ref(false)
+const recordList = ref([])
 const generalPool = ref('CLASSIC')
 const poolTips = {
   CLASSIC: '经典：普通武将为主，神 / 乐 / 界 / 妖按各自概率出现（界·徐盛 50%、卧龙诸葛 15%、妖·周泰 10%、神将 5%、神姜维与武陆逊 1%）',
@@ -156,9 +216,66 @@ function doWatch(roomId) {
   router.push(`/watch/${roomId}`)
 }
 
+function goLogin() {
+  router.push({ path: '/login', query: { redirect: '/' } })
+}
+
+function requireLogin() {
+  if (getToken() && user.value) return true
+  ElMessage.warning('斗地主需要先登录')
+  goLogin()
+  return false
+}
+
+async function refreshMe() {
+  if (!getToken()) {
+    user.value = null
+    return
+  }
+  try {
+    const res = await fetchMe()
+    user.value = res.data.data
+    saveUser(user.value)
+  } catch (e) {
+    // 令牌过期：清掉本地登录态，不影响游客玩身份局
+    if (/登录|令牌|失效/.test(e.message)) {
+      clearAuth()
+      user.value = null
+    }
+  }
+}
+
+async function doRelief() {
+  try {
+    const res = await claimRelief()
+    user.value = res.data.data
+    saveUser(user.value)
+    ElMessage.success('已领取 1000 欢乐豆救济')
+  } catch (e) {
+    ElMessage.error(e.message)
+  }
+}
+
+async function openRecords() {
+  try {
+    const res = await fetchRecords(20)
+    recordList.value = res.data.data || []
+    recordsVisible.value = true
+  } catch (e) {
+    ElMessage.error(e.message)
+  }
+}
+
+function doLogout() {
+  clearAuth()
+  user.value = null
+  ElMessage.success('已退出登录')
+}
+
 async function doCreate() {
   const n = nameOrWarn()
   if (!n) return
+  if (gameMode.value === 'DOU_DIZHU' && !requireLogin()) return
   busy.value = true
   try {
     const res = await createRoom({
@@ -180,12 +297,15 @@ async function doCreate() {
 async function doRobot() {
   const n = nameOrWarn()
   if (!n) return
+  if (gameMode.value === 'DOU_DIZHU' && !requireLogin()) return
   busy.value = true
   try {
     const res = await createRoom({
       playerId,
       nickname: n,
-      robots: gameMode.value === 'DRAGON_TIGER' ? 3 : Math.max(1, botTotal.value - 1),
+      robots: gameMode.value === 'DRAGON_TIGER' ? 3
+        : gameMode.value === 'DOU_DIZHU' ? 2
+        : Math.max(1, botTotal.value - 1),
       freeMode: freeMode.value,
       mode: gameMode.value,
       generalPool: generalPool.value,
@@ -229,6 +349,7 @@ async function refresh() {
 }
 
 onMounted(() => {
+  refreshMe()
   refresh()
   timer = setInterval(refresh, 5000)
 })
@@ -279,6 +400,29 @@ onUnmounted(() => clearInterval(timer))
   font-size: 12px;
   color: #555;
 }
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #fffdf8;
+  border: 1px solid #f0e0cc;
+  font-size: 12px;
+  color: #6b5533;
+}
+
+.acc-name { font-weight: 700; color: #b25b18; }
+.acc-beans { font-weight: 700; color: #c0392b; }
+.acc-beans.neg { color: #8e2b20; }
+.acc-guest { color: #7a7a7a; }
+
+.rec-empty { padding: 18px; text-align: center; color: #8a8a8a; font-size: 13px; }
+.rec-win { color: #1e9e5a; font-weight: 700; }
+.rec-lose { color: #c0392b; font-weight: 700; }
 
 .panel {
   padding: 22px;

@@ -31,7 +31,9 @@ public class JudgeResume {
         /** 颜良文丑【双雄】：摸牌阶段判定，生效后获得判定牌 */
         SHUANGXIONG,
         /** 董卓【暴虐】：其他群势力造成伤害后判定，黑桃令董卓回复 1 点体力 */
-        BAONUE
+        BAONUE,
+        /** 邓艾【屯田】：回合外失去牌后的判定，非红桃牌置于武将牌上成为【田】 */
+        TUNTIAN
     }
 
     private Kind kind;

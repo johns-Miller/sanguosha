@@ -10,6 +10,8 @@ public class Player {
     private int seat;
     /** 前端生成的标识，用来认人（同一浏览器多标签也能区分） */
     private String playerId;
+    /** 账号 id（仅登录玩家有；斗地主结算欢乐豆用） */
+    private Long userId;
     private String name;
     private Role role;
     private String general;
@@ -121,6 +123,8 @@ public class Player {
     private boolean flipped = false;
     /** 本回合已使用杀的次数 */
     private int shaUsed = 0;
+    /** 出牌阶段【杀】次数上限的额外加成（斗地主地主【跋扈】+1） */
+    private int shaExtraLimit = 0;
     /** 本回合是否已用过【酒】（出牌阶段的加伤效果每回合限一次） */
     private boolean jiuUsed = false;
     /** 下一张【杀】伤害 +1（酒的效果，出杀时消耗） */
@@ -165,6 +169,14 @@ public class Player {
     private boolean duanmaiActive = false;
 
     // ---- 张绣 / 界·魏延 ----
+    /** 斗地主【跋扈】：最近一次在判定阶段摸牌的回合计（round*100+seat，-1 表示还没摸过） */
+    private int bayuTurnKey = -1;
+    /** 邓艾【屯田】：置于武将牌上的【田】 */
+    private List<Card> tianCards = new ArrayList<>();
+    /** 邓艾【屯田】：排队等待询问的失去牌次数 */
+    private int tuntianPending = 0;
+    /** 邓艾【凿险】：觉醒技是否已发动 */
+    private boolean zaoxianUsed = false;
     /** 张绣【雄乱】：限定技已发动 */
     private boolean xiongluanUsed = false;
     /** 张绣【雄乱】：本回合指定的目标座位（-1 表示未发动 / 已过期） */
@@ -187,14 +199,14 @@ public class Player {
     private int qimouRound = -1;
 
     // ---- 于吉 / 荀彧 / 庞统 / 太史慈 ----
-    /** 于吉【蛊惑】：因蛊惑失去体力获得的「缠怨」标记 */
-    private int chanyuan = 0;
-    /** 于吉【蛊惑】：本出牌阶段是否已发动 */
-    private boolean guhuoUsed = false;
     /** 荀彧【驱虎】：本出牌阶段是否已发动 */
     private boolean quhuUsed = false;
     /** 太史慈【天义】：本出牌阶段是否已发动 */
     private boolean tianyiUsed = false;
+    /** 鲁肃【缔盟】：本出牌阶段是否已发动 */
+    private boolean dimengUsed = false;
+    /** 张郃【巧变】：已经询问过的「回合 + 阶段」键，避免同一阶段重复询问 */
+    private int qiaobianAskedKey = -1;
     /** 太史慈【天义】：本回合拼点是否赢 / 没赢 */
     private boolean tianyiWin = false;
     private boolean tianyiFailed = false;
@@ -212,6 +224,12 @@ public class Player {
     private boolean shuangxiongUsed = false;
     /** 董卓【崩坏】：本回合结束阶段是否已经询问过（避免重复触发） */
     private boolean bengkuiDone = false;
+    /** 斗地主地主【飞扬】：本回合是否已经询问过 */
+    private boolean feiyangAsked = false;
+
+    // ---- 孙坚 / 孟获 / 庞德 / 贾诩 ----
+    /** 贾诩【乱武】：限定技是否已发动 */
+    private boolean luanwuUsed = false;
 
     public int getHandCount() { return hand.size(); }
 
@@ -241,8 +259,6 @@ public class Player {
     /** 是否拥有某个技能（兼容只设置了主技能的旧数据 / 测试） */
     public boolean hasSkill(Skill s) {
         if (s == null) return false;
-        // 于吉【缠怨】：体力为 1 时，其其他技能无效（缠怨是标记，不占技能位）
-        if (chanyuan > 0 && hp == 1) return false;
         return skills.contains(s) || s == skill;
     }
 

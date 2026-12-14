@@ -69,6 +69,9 @@ final class SkillEngine {
         // 陆逊【连营】：先记录手牌快照，发现「失去最后的手牌」就排队询问
         lianyingCheck(g);
         lianyingSettle(g);
+        // 邓艾【屯田】：对比上一次快照，检测回合外失去牌
+        DengAiSkills.tuntianCheck(g);
+        DengAiSkills.tuntianSettle(g);
         // 夏侯渊【神速】：上一张虚拟【杀】结算完，继续下一张
         shensuSettle(g);
         // 妖·周泰【断脉】：成为非【杀】伤害牌目标后，结算空档再询问
@@ -86,6 +89,14 @@ final class SkillEngine {
         jiemingSettle(g);
         // 董卓【暴虐】：其他群势力造成伤害后的判定队列
         RebelSkills.baonueSettle(g);
+        // 曹丕【放逐】：受伤后的「令一名其他角色摸牌并翻面」队列
+        ThreeGeneralsSkills.fangzhuSettle(g);
+        // 曹丕【颂威】：魏势力黑色判定牌生效后的询问队列
+        ThreeGeneralsSkills.songweiSettle(g);
+        // 曹丕【行殇】：阵亡角色的牌等待曹丕决定是否获得
+        ThreeGeneralsSkills.xingshangSettle(g);
+        // 贾诩【乱武】：上一名角色出完【杀】后，继续询问下一个
+        WarlordSkills.settleLuanwu(g);
         // 投降：队友减员时刷新表决名单，全票通过后在安全点执行阵营阵亡
         SurrenderEngine.evaluate(g);
         SurrenderEngine.settle(g);
@@ -1039,6 +1050,7 @@ final class SkillEngine {
             case SHUANGXIONG -> RebelSkills.afterShuangxiongJudge(g, owner, result);
             case BAONUE -> RebelSkills.afterBaonueJudge(g, owner,
                     g.playerAt(r.getTargetSeat()), result);
+            case TUNTIAN -> DengAiSkills.afterTuntianJudge(g, owner, result);
         }
     }
 
@@ -1335,8 +1347,21 @@ final class SkillEngine {
                 continue;
             }
             // 巨象（锁定技）：【南蛮入侵】对祝融无效
-            if (pd.getType() == Pending.Type.SHA_RESP && p.hasSkill(Skill.JUXIANG)) {
+            boolean nanman = pd.getSourceCard() != null
+                    && pd.getSourceCard().getType() == CardType.NANMAN;
+            if (nanman && p.hasSkill(Skill.JUXIANG)) {
                 g.log("【巨象】" + p.getName() + " 不受【南蛮入侵】影响");
+                continue;
+            }
+            // 祸首（锁定技）：【南蛮入侵】对孟获无效
+            if (nanman && p.hasSkill(Skill.HUOSHOU)) {
+                g.log("【祸首】" + p.getName() + " 不受【南蛮入侵】影响");
+                continue;
+            }
+            // 帷幕（锁定技）：不能被选择为黑色锦囊牌的目标（群体锦囊直接跳过）
+            if (pd.getType() == Pending.Type.SHA_RESP && p.hasSkill(Skill.WEIMU)
+                    && WarlordSkills.isBlackCard(g.playerAt(pd.getSourceSeat()), pd.getSourceCard())) {
+                g.log("【帷幕】" + p.getName() + " 不能被选择为黑色锦囊牌的目标");
                 continue;
             }
             pd.setSeat(seat);

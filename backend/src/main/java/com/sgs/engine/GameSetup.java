@@ -31,11 +31,142 @@ final class GameSetup {
     }
 
     /** 进入选将阶段：分配身份、算体力上限、每人发 2 个候选武将（全局限不重复） */
+    /** 斗地主：3 名玩家先都按【农民】发牌，叫分结束后再把地主改成【地主】 */
+    private static List<Role> buildDouDizhuRoles(int n) {
+        List<Role> roles = new ArrayList<>();
+        for (int i = 0; i < n; i++) roles.add(Role.FARMER);
+        return roles;
+    }
+
+    /** 斗地主：开始叫分（0 不叫 / 1 / 2 / 3 分，必须高于当前最高分，叫 3 分立即结束） */
+    static void startBidding(Game g) {
+        g.setBids(new int[g.getPlayers().size()]);
+        g.setBidQueue(new ArrayList<>(aliveSeatsFrom(g, 0)));
+        g.setBidHigh(0);
+        g.setBidHighSeat(-1);
+        g.setDizhuSeat(-1);
+        g.setBaseScore(1);
+        g.log("【叫分抢地主】3 人依次叫分：0 不叫 / 1 / 2 / 3 分（叫 3 分立即成为地主），"
+                + "最高分者当地主，底分即叫分");
+        askBid(g);
+    }
+
+    /** 逐个询问叫分；队列走完后确定地主 */
+    static void askBid(Game g) {
+        while (!g.getBidQueue().isEmpty()) {
+            int seat = g.getBidQueue().remove(0);
+            Player p = g.playerAt(seat);
+            if (p == null || !p.isAlive()) continue;
+            List<Integer> options = new ArrayList<>();
+            options.add(0);
+            for (int s = g.getBidHigh() + 1; s <= 3; s++) options.add(s);
+            Pending pd = new Pending();
+            pd.setType(Pending.Type.DIZHU_BID);
+            pd.setSeat(seat);
+            pd.setSourceSeat(seat);
+            pd.setNeed(1);
+            pd.setMinNeed(1);
+            pd.setMaxNeed(1);
+            pd.setOptions(options);
+            String high = g.getBidHighSeat() < 0 ? "尚无人叫分"
+                    : "当前最高 " + g.getBidHigh() + " 分（" + nameOf(g, g.getBidHighSeat()) + "）";
+            pd.setPrompt("【叫分抢地主】" + high + "，请叫分（0 不叫）：");
+            g.setPending(pd);
+            g.touch();
+            return;
+        }
+        finishBidding(g);
+    }
+
+    /** 叫分：score=0 表示不叫 */
+    static void bid(Game g, int seat, int score) {
+        requirePlaying(g);
+        Pending pd = g.getPending();
+        if (pd == null || pd.getType() != Pending.Type.DIZHU_BID || pd.getSeat() != seat) {
+            throw new IllegalArgumentException("当前不是你的叫分回合");
+        }
+        if (!pd.getOptions().contains(score)) {
+            throw new IllegalArgumentException("只能叫 " + pd.getOptions() + " 分");
+        }
+        Player p = g.playerAt(seat);
+        if (p == null || !p.isAlive()) throw new IllegalArgumentException("玩家状态异常");
+        int[] bids = g.getBids();
+        if (bids == null || bids.length < g.getPlayers().size()) {
+            bids = new int[g.getPlayers().size()];
+        }
+        bids[seat] = score;
+        g.setBids(bids);
+        g.setPending(null);
+
+        if (score > g.getBidHigh()) {
+            g.setBidHigh(score);
+            g.setBidHighSeat(seat);
+            g.log("【叫分】" + p.getName() + " 叫 " + score + " 分");
+        } else {
+            g.log("【叫分】" + p.getName() + " 不叫");
+        }
+
+        if (score == 3) {
+            finishBidding(g);
+            g.touch();
+            return;
+        }
+        askBid(g);
+        g.touch();
+    }
+
+    /** 叫分结束：定地主、地主 +1 体力上限并多摸 1 张，然后进入首个回合 */
+    static void finishBidding(Game g) {
+        int dizhu = g.getBidHighSeat();
+        int base = g.getBidHigh();
+        if (dizhu < 0) {
+            // 三人都不叫：随机指定地主，底分按 1 算（避免无限重发）
+            List<Integer> alive = aliveSeatsFrom(g, 0);
+            if (alive.isEmpty()) {
+                g.setPending(null);
+                g.touch();
+                return;
+            }
+            dizhu = alive.get(RND.nextInt(alive.size()));
+            base = 1;
+            g.log("【叫分抢地主】三人都不叫，随机指定地主，底分按 1 分计算");
+        }
+        g.setDizhuSeat(dizhu);
+        g.setBaseScore(Math.max(1, base));
+        for (Player p : g.getPlayers()) {
+            if (!p.isAlive()) continue;
+            p.setRole(p.getSeat() == dizhu ? Role.LANDLORD : Role.FARMER);
+        }
+        Player lord = g.playerAt(dizhu);
+        if (lord != null) {
+            lord.setMaxHp(lord.getMaxHp() + 1);
+            lord.setHp(lord.getHp() + 1);
+            drawCards(g, lord, 1);
+            // 地主专属场景技：飞扬 / 跋扈
+            if (!lord.hasSkill(Skill.FEIYANG)) lord.getSkills().add(Skill.FEIYANG);
+            if (!lord.hasSkill(Skill.BAYU)) lord.getSkills().add(Skill.BAYU);
+            lord.setShaExtraLimit(1);
+            g.log("【斗地主】" + lord.getName() + " 成为地主（" + g.getBaseScore()
+                    + " 分场）：体力上限 +1、多摸 1 张牌，并获得【飞扬】【跋扈】，由地主先手");
+        }
+        g.setCurrent(dizhu);
+        g.setRoundAnchorSeat(dizhu);
+        g.setPending(null);
+        finishGameStart(g);
+    }
+
+    private static String nameOf(Game g, int seat) {
+        Player p = g.playerAt(seat);
+        return p == null ? ("座位" + seat) : p.getName();
+    }
+
     static void prepareGame(Game g) {
         int n = g.getPlayers().size();
         boolean dragonTiger = g.isDragonTiger();
         // 龙虎斗：1/4 号位【龙】、2/3 号位【虎】，座位固定不洗牌；身份局仍然全员洗牌
-        List<Role> roles = dragonTiger ? buildDragonTigerRoles() : buildRoles(n);
+        // 斗地主：先全员按农民发牌，叫分结束后再把地主改成【地主】
+        List<Role> roles = dragonTiger ? buildDragonTigerRoles()
+                : g.isDouDizhu() ? buildDouDizhuRoles(n) : buildRoles(n);
         if (!dragonTiger) {
             Collections.shuffle(roles);
         }
@@ -215,6 +346,16 @@ final class GameSetup {
         Player p = g.getPlayers().stream()
                 .filter(x -> java.util.Objects.equals(x.getPlayerId(), playerId))
                 .findFirst().orElseThrow(() -> new IllegalArgumentException("你不在这个房间里"));
+        Player lord = lordOf(g);
+        // 身份局：主公先选，主公选定并展示后其他玩家才能开始选
+        if (lord != null && lord != p && !lord.isGeneralPicked()) {
+            throw new IllegalArgumentException("请等待主公先选择武将");
+        }
+        // 主公一旦公开选将、其他人已经开始选，就不能再改选，避免别人看到的武将又变
+        if (lord == p && p.isGeneralPicked() && othersPicked(g, lord)
+                && !java.util.Objects.equals(p.getGeneral(), general)) {
+            throw new IllegalArgumentException("其他玩家已经开始选择，主公不能改选武将");
+        }
         boolean free = g.isFreeMode();
         // 所有模式都允许在全部选完前反悔改选 / 取消重选
         if (free) {
@@ -254,6 +395,11 @@ final class GameSetup {
         if (!p.isGeneralPicked()) {
             throw new IllegalArgumentException("你还没有选择武将");
         }
+        Player lord = lordOf(g);
+        // 主公公开选将后，其他人可能已经据此选将；此时不允许主公取消重选
+        if (p.getRole() == Role.LORD && othersPicked(g, p)) {
+            throw new IllegalArgumentException("其他玩家已经开始选择，主公不能取消重选");
+        }
         String old = p.getGeneral();
         p.setGeneral(null);
         p.setGender(null);
@@ -266,6 +412,19 @@ final class GameSetup {
         p.setHp(base);
         g.log("【" + p.getName() + "】取消了【" + old + "】，重新选择武将");
         g.touch();
+    }
+
+    /** 身份局的主公；龙虎斗 / 斗地主 / 2 人局没有主公，返回 null */
+    private static Player lordOf(Game g) {
+        return g.getPlayers().stream()
+                .filter(x -> x.getRole() == Role.LORD)
+                .findFirst().orElse(null);
+    }
+
+    /** 除主公外是否已经有人选好武将 */
+    private static boolean othersPicked(Game g, Player lord) {
+        return g.getPlayers().stream()
+                .anyMatch(x -> x != lord && x.isAlive() && x.isGeneralPicked());
     }
 
     /** 选将完成：先打乱位次，再发牌并进入主公回合（2 人局无主公则从打乱后的 1 号位开始） */
@@ -296,7 +455,7 @@ final class GameSetup {
 
         for (Player p : g.getPlayers()) {
             if (!p.isAlive()) continue;
-            int count = p.hasSkill(Skill.QIXING) ? 11 : 4;
+            int count = !g.isDouDizhu() && p.hasSkill(Skill.QIXING) ? 11 : 4;
             // 龙虎斗：4 号位（座位 3）最后出牌且两侧都是敌人，多给 1 张起手
             if (g.isDragonTiger() && !p.hasSkill(Skill.QIXING) && p.getSeat() == 3) {
                 count = 5;
@@ -310,6 +469,8 @@ final class GameSetup {
         if (g.isDragonTiger()) {
             g.log("游戏开始：4 人【龙虎斗】，1/4 号位为【龙】、2/3 号位为【虎】；"
                     + "4 号位起手 5 张，1 号位首个摸牌阶段只摸 1 张");
+        } else if (g.isDouDizhu()) {
+            g.log("游戏开始：" + n + " 人【斗地主】");
         } else if (lord == null) {
             g.log("游戏开始：" + n + " 人局，忠臣与反贼单挑");
         } else {
@@ -325,6 +486,13 @@ final class GameSetup {
                     .append(p.getRole() == null ? "?" : p.getRole().getCn()).append("） ");
         }
         System.out.println(roleLine.toString().trim());
+
+        // 斗地主：先叫分抢地主（地主确定后 +1 体力上限、多摸 1 张，然后才开始第一回合）
+        if (g.isDouDizhu()) {
+            startBidding(g);
+            g.touch();
+            return;
+        }
 
         // 开局换牌：先让每名角色决定是否把整副起始手牌换成等量随机新牌
         if (g.isMulliganEnabled()) {
@@ -353,7 +521,8 @@ final class GameSetup {
 
         // 起始手牌中的【七星】：先让神·诸葛亮选 4 张，其余置为【星】
         Player qixing = g.getPlayers().stream()
-                .filter(p -> p.isAlive() && p.hasSkill(Skill.QIXING) && p.getHand().size() > 4)
+                .filter(p -> p.isAlive() && !g.isDouDizhu() && p.hasSkill(Skill.QIXING)
+                        && p.getHand().size() > 4)
                 .findFirst().orElse(null);
         if (qixing != null) {
             Pending pd = new Pending();

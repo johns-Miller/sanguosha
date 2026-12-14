@@ -242,6 +242,10 @@ final class EngineUtils {
         }
         // 界·魏延【奇谋】：本回合计算与其他角色的距离 -X
         if (qimouX(g, from) > 0) d -= qimouX(g, from);
+        // 庞德【马术】：锁定技，与其他角色的距离 -1
+        if (from.hasSkill(Skill.MASHU)) d -= 1;
+        // 邓艾【屯田】：锁定技，与其他角色的距离 -X（X 为【田】的数量）
+        if (from.hasSkill(Skill.TUNTIAN)) d -= from.getTianCards().size();
         return Math.max(1, d);
     }
 

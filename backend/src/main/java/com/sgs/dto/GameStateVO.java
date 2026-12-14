@@ -51,8 +51,18 @@ public class GameStateVO {
     private int hostSeat;
     /** 自由模式：全部武将可选（含稀有武将） */
     private boolean freeMode;
+    /** 武将总数（自由模式提示「全部 X 名武将任选」用） */
+    private int generalTotal;
     /** 是否龙虎斗 2v2（固定 4 人、1/4 号位龙 vs 2/3 号位虎，无主公） */
     private boolean dragonTiger;
+    /** 是否斗地主（固定 3 人，叫分抢地主，需要登录 + 欢乐豆） */
+    private boolean douDizhu;
+    /** 斗地主：地主座位，-1 表示还在叫分 */
+    private int dizhuSeat = -1;
+    /** 斗地主：底分（叫分 1/2/3） */
+    private int baseScore = 1;
+    /** 斗地主：各座位叫分，0 表示不叫 / 还没叫 */
+    private int[] bids = new int[0];
     /** 武将池模式：CLASSIC 经典 / STANDARD 标准 / GODS 诸神之战 */
     private String generalPool;
     /** 武将池模式中文名：经典 / 标准 / 诸神之战 */

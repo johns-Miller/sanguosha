@@ -100,12 +100,20 @@ public class PlayerVO {
     private boolean duanmaiActive;
     /** 张绣【雄乱】：限定技是否已发动 */
     private boolean xiongluanUsed;
+    /** 贾诩【乱武】：限定技是否已发动 */
+    private boolean luanwuUsed;
     /** 张绣【雄乱】：本回合指定的目标座位（-1 表示无） */
     private int xiongluanTargetSeat = -1;
     /** 被【雄乱】指定：本回合不能使用或打出手牌 */
     private boolean handLocked;
     /** 张绣【雄乱】：判定区已废除 */
     private boolean judgeDisabled;
+    /** 鲁肃【缔盟】：本出牌阶段是否已发动 */
+    private boolean dimengUsed;
+    /** 邓艾【屯田】：武将牌上【田】的数量 */
+    private int tianCount;
+    /** 邓艾【屯田】：武将牌上的【田】 */
+    private List<CardVO> tian = new ArrayList<>();
     /** 张绣【雄乱】：装备区已废除 */
     private boolean equipDisabled;
     /** 界·魏延【奇谋】：限定技是否已发动 */
@@ -113,7 +121,6 @@ public class PlayerVO {
     /** 界·魏延【奇谋】：本回合的 X */
     private int qimouX;
     /** 于吉【蛊惑】本回合是否已发动 */
-    private boolean guhuoUsed;
     /** 荀彧【驱虎】本回合是否已发动 */
     private boolean quhuUsed;
     /** 太史慈【天义】本回合是否已发动 / 拼点结果 */

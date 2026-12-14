@@ -349,6 +349,7 @@ final class NewGeneralSkills {
                 || from.getSeat() == to.getSeat()) return false;
         boolean equipCard = from.getAllEquips().stream().anyMatch(e -> e.getId() == c.getId());
         if (equipCard) {
+            if (to.isEquipDisabled()) return false;
             return switch (c.getType().getCategory()) {
                 case WEAPON -> to.getWeapon() == null;
                 case ARMOR -> to.getArmor() == null;
@@ -361,6 +362,7 @@ final class NewGeneralSkills {
         }
         boolean judgeCard = from.getJudges().stream().anyMatch(j -> j.getId() == c.getId());
         if (judgeCard) {
+            if (to.isJudgeDisabled()) return false;
             return to.getJudges().stream().noneMatch(j -> j.getShowType() == c.getShowType());
         }
         return false;

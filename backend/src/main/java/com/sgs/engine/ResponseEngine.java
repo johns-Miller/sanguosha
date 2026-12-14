@@ -277,8 +277,20 @@ final class ResponseEngine {
                     g.log("【" + p.getName() + "】没有出杀");
                     Pending group = pd;
                     g.setPending(null);
-                    damage(g, p, 1, g.playerAt(pd.getSourceSeat()), true, null, false,
-                            group.getSourceCard());
+                    Player src = g.playerAt(pd.getSourceSeat());
+                    // 祸首（锁定技）：其他角色使用的【南蛮入侵】造成伤害时，孟获成为伤害来源
+                    if (group.getSourceCard() != null
+                            && group.getSourceCard().getType() == CardType.NANMAN) {
+                        Player huoshou = WarlordSkills.huoshouSource(g, pd.getSourceSeat());
+                        if (huoshou != null) {
+                            if (src == null || src.getSeat() != huoshou.getSeat()) {
+                                g.log("【祸首】" + huoshou.getName()
+                                        + " 成为此【南蛮入侵】造成伤害的来源");
+                            }
+                            src = huoshou;
+                        }
+                    }
+                    damage(g, p, 1, src, true, null, false, group.getSourceCard());
                     afterGroupDamage(g, group);
                 }
             }
@@ -406,10 +418,13 @@ final class ResponseEngine {
             case TIANXIANG, TIANXIANG_CHOICE, LIULI, GUANXING, GUIDAO, LEIJI, LIANYING, GANGLIE,
                     GANGLIE_CHOICE, LIEREN, LIEREN_RESP, TUXI, SHELIE, GONGXIN, YIJI, LUOYI,
                     QIXING_INIT, QIXING_REPLACE, FANJIAN_SUIT, PICK_CARD,
-                    LVXIN_CHOICE, YAOWU, MULLIGAN, XIONGMU_START, XIONGMU_PUT, JIUFA_START, JIUFA_PICK,
+                    LVXIN_CHOICE, YAOWU, MULLIGAN, DIZHU_BID,
+                    XIONGMU_START, XIONGMU_PUT, JIUFA_START, JIUFA_PICK,
                     SHENSU, SHENSU_TARGET, JUSHOU, JUSHOU_CHOICE, JIEWEI,
                     DUANMAI, FENJI, CONGJIAN, KUANGGU,
-                    SHUANGXIONG, BENGKUI, BAONUE -> true;
+                    SHUANGXIONG, BENGKUI, BAONUE, FEIYANG,
+                    HAOSHI, QIAOBIAN, QIAOBIAN_TAKE, QIAOBIAN_MOVE, TUNTIAN,
+                    YINGHUN, ZAIQI, JIANDU, LUANWU -> true;
             default -> false;
         };
     }
@@ -434,6 +449,7 @@ final class ResponseEngine {
             case LVXIN_CHOICE -> GameEngine.lvxinChoice(g, seat, 1);
             case YAOWU -> yaowu(g, seat, 2);
             case MULLIGAN -> mulligan(g, seat, false);
+            case DIZHU_BID -> GameEngine.bid(g, seat, 0);
             case JIUFA_START -> jiufaStart(g, seat, false);
             case JIUFA_PICK -> jiufaPick(g, seat, null);
             case XIONGMU_START -> xiongmStart(g, seat, false);
@@ -456,9 +472,19 @@ final class ResponseEngine {
             case FENJI -> GameEngine.fenji(g, seat, false);
             case CONGJIAN -> GameEngine.congjian(g, seat, null, null);
             case KUANGGU -> GameEngine.kuanggu(g, seat, 2);
+            case YINGHUN -> GameEngine.yinghun(g, seat, false, 0, null);
+            case ZAIQI -> GameEngine.zaiqi(g, seat, false);
+            case JIANDU -> GameEngine.jiandu(g, seat, null);
+            case LUANWU -> GameEngine.luanwu(g, seat, null, null);
             case SHUANGXIONG -> GameEngine.shuangxiong(g, seat, false);
             case BENGKUI -> GameEngine.bengkui(g, seat, 1);
             case BAONUE -> GameEngine.baonue(g, seat, false);
+            case FEIYANG -> GameEngine.feiyang(g, seat, null, List.of());
+            case HAOSHI -> GameEngine.haoshi(g, seat, false);
+            case QIAOBIAN -> GameEngine.qiaobian(g, seat, List.of());
+            case QIAOBIAN_TAKE -> GameEngine.qiaobianTake(g, seat, List.of());
+            case QIAOBIAN_MOVE -> GameEngine.qiaobianMove(g, seat, null, null);
+            case TUNTIAN -> GameEngine.tuntian(g, seat, false);
             default -> throw new IllegalArgumentException(skillAskHint(pd));
         }
     }
@@ -479,6 +505,7 @@ final class ResponseEngine {
             case LVXIN_CHOICE -> "这是【滤心】的选择询问：请在面板里选「令其摸牌」或「令其随机弃牌」";
             case YAOWU -> "这是【耀武】的选择询问：请在面板里选「回复 1 点体力」或「摸 1 张牌」";
             case MULLIGAN -> "这是开局换牌询问：请在面板里点「重新换牌」或「保留手牌」";
+            case DIZHU_BID -> "这是斗地主【叫分抢地主】询问：请在面板里选择 0（不叫）/ 1 / 2 / 3 分";
             case JIUFA_START -> "这是【九伐】的发动询问：请在面板里点「发动九伐」或「放弃」";
             case JIUFA_PICK -> "这是【九伐】的选牌询问：请在面板里点选一张点数重复的牌";
             case XIONGMU_START -> "这是【雄幕】的发动询问：请在面板里点「发动雄幕」或「放弃」";
@@ -498,6 +525,14 @@ final class ResponseEngine {
             case SHUANGXIONG -> "这是【双雄】询问：请在面板里点「发动双雄」或「放弃摸牌」";
             case BENGKUI -> "这是【崩坏】询问：请在面板里选择「失去 1 点体力」或「减 1 点体力上限」";
             case BAONUE -> "这是【暴虐】询问：请在面板里点「判定」或「放弃」";
+            case FEIYANG -> "这是斗地主【飞扬】询问：请在面板里选两张手牌后点「发动」，或点「放弃」";
+            case HAOSHI -> "这是【好施】询问：请在面板里点「多摸两张」或「正常摸牌」";
+            case HAOSHI_GIVE -> "这是【好施】交牌询问：请选择指定张数的手牌并选择手牌最少的角色";
+            case DIMENG -> "这是【缔盟】询问：请选择指定张数的手牌弃置后交换两名角色的手牌";
+            case QIAOBIAN -> "这是【巧变】询问：请选择一张手牌弃置跳过当前阶段，或点「放弃」";
+            case QIAOBIAN_TAKE -> "这是【巧变】拿牌询问：请选择一至两名有手牌的角色";
+            case QIAOBIAN_MOVE -> "这是【巧变】移牌询问：请选择场上一张牌和目标角色，或点「放弃」";
+            case TUNTIAN -> "这是【屯田】询问：请在面板里点「判定」或「放弃」";
             default -> "这类询问有专属面板（页面若是旧版请按 Ctrl+Shift+R 强制刷新后再操作）";
         };
     }

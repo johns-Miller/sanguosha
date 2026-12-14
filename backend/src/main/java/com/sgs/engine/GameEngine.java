@@ -47,7 +47,10 @@ public final class GameEngine {
             "曹操", "司马懿", "夏侯惇", "夏侯渊", "华佗", "郭嘉", "许褚", "祝融", "张辽", "陆逊",
             "周瑜", "张角", "吕布", "黄忠", "华雄", "刘焉", "曹仁", "裴秀",
             "周泰", "典韦", "张绣", "界·魏延",
-            "于吉", "荀彧", "庞统", "太史慈", "颜良文丑", "董卓"
+            "于吉", "荀彧", "庞统", "太史慈", "颜良文丑", "董卓",
+            "袁绍", "徐晃", "曹丕",
+            "孙坚", "孟获", "庞德", "贾诩",
+            "鲁肃", "张郃", "邓艾"
     };
     static final Set<String> FEMALE =
             Set.of("黄月英", "貂蝉", "孙尚香", "大乔", "小乔", "甄姬", "乐·蔡文姬", "祝融");
@@ -165,6 +168,9 @@ public final class GameEngine {
         return SurrenderEngine.factionCn(g, key);
     }
     public static void mulligan(Game g, int seat, boolean active) { GameSetup.mulligan(g, seat, active); }
+
+    /** 斗地主【叫分抢地主】：score=0 不叫，1/2/3 叫分（必须高于当前最高分） */
+    public static void bid(Game g, int seat, int score) { GameSetup.bid(g, seat, score); }
     public static String genderOf(String general) { return GameSetup.genderOf(general); }
 
     // ==================== 对外门面：新武将技能（实现见 NewGeneralSkills） ====================
@@ -242,6 +248,45 @@ public final class GameEngine {
 
     public static void baonue(Game g, int seat, boolean active) {
         RebelSkills.baonue(g, seat, active);
+    }
+
+    // ==================== 曹丕 ====================
+
+    /** 曹丕【行殇】：是否获得阵亡角色的所有牌 */
+    public static void xingshang(Game g, int seat, boolean active) {
+        ThreeGeneralsSkills.xingshang(g, seat, active);
+    }
+
+    /** 曹丕【放逐】：targetSeat 为空表示不发动 */
+    public static void fangzhu(Game g, int seat, Integer targetSeat) {
+        ThreeGeneralsSkills.fangzhu(g, seat, targetSeat);
+    }
+
+    /** 曹丕【颂威】：是否令主公摸一张牌 */
+    public static void songwei(Game g, int seat, boolean active) {
+        ThreeGeneralsSkills.songwei(g, seat, active);
+    }
+
+    // ==================== 孙坚 / 孟获 / 庞德 / 贾诩 ====================
+
+    /** 孙坚【英魂】：active=false 放弃；mode=1 摸 X 弃 1，mode=2 摸 1 弃 X */
+    public static void yinghun(Game g, int seat, boolean active, Integer mode, Integer targetSeat) {
+        WarlordSkills.yinghun(g, seat, active, mode, targetSeat);
+    }
+
+    /** 孟获【再起】：是否放弃摸牌改为亮牌回血 */
+    public static void zaiqi(Game g, int seat, boolean active) {
+        WarlordSkills.zaiqi(g, seat, active);
+    }
+
+    /** 庞德【鞬出】：cardId 为空表示不发动 */
+    public static void jiandu(Game g, int seat, Integer cardId) {
+        WarlordSkills.jiandu(g, seat, cardId);
+    }
+
+    /** 贾诩【乱武】：cardId / targetSeat 为空表示失去 1 点体力 */
+    public static void luanwu(Game g, int seat, Integer cardId, Integer targetSeat) {
+        WarlordSkills.luanwu(g, seat, cardId, targetSeat);
     }
 
     // ==================== 对外门面：伤害 / 胜负（兼容旧调用） ====================
@@ -333,9 +378,9 @@ public final class GameEngine {
         p.setSkipDiscard(false);
         p.setShensuSkipPlay(false);
         p.setSkillUsed(false);
-        // 于吉 / 荀彧 / 太史慈 / 庞统：出牌阶段限一次与天义本回合状态
-        p.setGuhuoUsed(false);
+        // 荀彧 / 太史慈 / 庞统：出牌阶段限一次与天义本回合状态
         p.setQuhuUsed(false);
+        p.setDimengUsed(false);
         p.setTianyiUsed(false);
         p.setTianyiWin(false);
         p.setTianyiFailed(false);
@@ -345,6 +390,7 @@ public final class GameEngine {
         p.setShuangxiongRed(false);
         p.setShuangxiongUsed(false);
         p.setBengkuiDone(false);
+        p.setFeiyangAsked(false);
         // 神速 / 解围的回合内状态不能带到新回合
         g.setShensuActive(false);
         g.setShensuRemaining(0);
@@ -390,6 +436,8 @@ public final class GameEngine {
             p.setSkipJudge(false);
             p.setSkipDraw(false);
             g.log("【神速】" + p.getName() + " 跳过判定阶段和摸牌阶段");
+            // 徐晃【截辎】：跳过摸牌阶段后，徐晃摸一张牌
+            ThreeGeneralsSkills.notifyDrawSkipped(g, p);
             afterDrawPhase(g, p);
             return;
         }
@@ -400,12 +448,18 @@ public final class GameEngine {
     /** 准备阶段：诸葛亮【观星】、甄姬【洛神】先结算，再进入判定阶段 */
     static void startPreparePhase(Game g, Player p) {
         if (!g.isPlaying() || p == null || !p.isAlive()) return;
+        // 邓艾【凿险】：准备阶段开始时若【田】≥3 则觉醒
+        DengAiSkills.maybeZaoxian(g, p);
         if (p.hasSkill(Skill.GUANXING) && !g.getDeck().isEmpty()) {
             startGuanxing(g, p);
             return;
         }
         if (p.hasSkill(Skill.LUOSHEN)) {
             startLuoshen(g, p);
+            return;
+        }
+        // 孙坚【英魂】：准备阶段开始时，若已受伤则询问
+        if (p.hasSkill(Skill.YINGHUN) && WarlordSkills.startYinghun(g, p)) {
             return;
         }
         afterPreparePhase(g, p);
@@ -424,6 +478,53 @@ public final class GameEngine {
 
     public static void luoyi(Game g, int seat, boolean active) {
         DrawPhaseEngine.luoyi(g, seat, active);
+    }
+
+    /** 斗地主地主【飞扬】：弃两张手牌，跳过一种判定；judgeCardId 为空表示放弃 */
+    public static void feiyang(Game g, int seat, Integer judgeCardId, List<Integer> cardIds) {
+        DrawPhaseEngine.feiyang(g, seat, judgeCardId, cardIds);
+    }
+
+    // ==================== 对外门面：鲁肃 / 张郃 / 邓艾 ====================
+
+    public static void haoshi(Game g, int seat, Boolean active) {
+        LuSuSkills.haoshi(g, seat, active);
+        SkillEngine.juejingSettle(g);
+    }
+
+    public static void haoshiGive(Game g, int seat, List<Integer> cardIds, Integer targetSeat) {
+        LuSuSkills.haoshiGive(g, seat, cardIds, targetSeat);
+        SkillEngine.juejingSettle(g);
+    }
+
+    public static void dimeng(Game g, int seat, List<Integer> cardIds) {
+        LuSuSkills.dimeng(g, seat, cardIds);
+        SkillEngine.juejingSettle(g);
+    }
+
+    public static void qiaobian(Game g, int seat, List<Integer> cardIds) {
+        ZhangHeSkills.qiaobian(g, seat, cardIds);
+        SkillEngine.juejingSettle(g);
+    }
+
+    public static void qiaobianTake(Game g, int seat, List<Integer> targetSeats) {
+        ZhangHeSkills.qiaobianTake(g, seat, targetSeats);
+        SkillEngine.juejingSettle(g);
+    }
+
+    public static void qiaobianMove(Game g, int seat, Integer moveCardId, Integer targetSeat) {
+        ZhangHeSkills.qiaobianMove(g, seat, moveCardId, targetSeat);
+        SkillEngine.juejingSettle(g);
+    }
+
+    public static void tuntian(Game g, int seat, Boolean active) {
+        DengAiSkills.tuntian(g, seat, active);
+        SkillEngine.juejingSettle(g);
+    }
+
+    public static void jixi(Game g, int seat, Integer tianCardId, Integer targetSeat) {
+        DengAiSkills.jixi(g, seat, tianCardId, targetSeat);
+        SkillEngine.juejingSettle(g);
     }
 
     public static void qixingInit(Game g, int seat, List<Integer> cardIds) {
@@ -580,11 +681,15 @@ public final class GameEngine {
             return;
         }
         g.setPhase(Phase.DISCARD);
+        // 张郃【巧变】：弃牌阶段开始时可弃一张手牌跳过
+        if (ZhangHeSkills.tryQiaobian(g, p, Phase.DISCARD)) return;
         // 绝境：手牌数始终为 4，弃牌上限也按 4 张算
         // 不屈：只要武将牌上有【创】，手牌上限等于【创】的数量
         int limit = (p.hasSkill(Skill.BUQU) && p.getChuangCount() > 0) ? p.getChuangCount()
                 : p.hasSkill(Skill.JUEJING) ? 4
                 : (p.isHandLimitByMaxHp() ? Math.max(0, p.getMaxHp()) : Math.max(0, p.getHp()));
+        // 袁绍【血裔】（主公技·锁定技）：手牌上限 +2 × 其他群势力角色数
+        limit += ThreeGeneralsSkills.xueyiBonus(g, p);
         // 乐·蔡文姬【霜笳】：带「胡笳」标记的手牌不计入手牌上限
         int hujia = p.getHandCount() - p.getHujiaCount();
         int freeLimit = (int) p.getHand().stream().filter(Card::isNoHandLimit).count();

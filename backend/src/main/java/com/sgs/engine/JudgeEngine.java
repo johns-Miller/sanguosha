@@ -124,6 +124,13 @@ final class JudgeEngine {
         if (!g.isPlaying() || p == null || !p.isAlive()) return;
 
         g.setPhase(Phase.DRAW);
+        // 张郃【巧变】：摸牌阶段开始时可弃一张手牌跳过
+        if (!p.isSkipDraw() && ZhangHeSkills.tryQiaobian(g, p, Phase.DRAW)) return;
+        // 鲁肃【好施】：摸牌阶段开始，先问是否多摸两张
+        if (!p.isSkipDraw() && p.hasSkill(Skill.HAOSHI)) {
+            LuSuSkills.startHaoshi(g, p);
+            return;
+        }
         if (!p.isSkipDraw() && p.hasSkill(Skill.SHUANGXIONG)) {
             RebelSkills.startShuangxiong(g, p);
             return;
@@ -138,6 +145,10 @@ final class JudgeEngine {
         }
         if (!p.isSkipDraw() && p.hasSkill(Skill.LUOYI)) {
             startLuoyi(g, p);
+            return;
+        }
+        // 孟获【再起】：摸牌阶段开始时，若已受伤可放弃摸牌改为亮牌回血
+        if (!p.isSkipDraw() && p.hasSkill(Skill.ZAIQI) && WarlordSkills.startZaiqi(g, p)) {
             return;
         }
         normalDraw(g, p);
@@ -159,6 +170,8 @@ final class JudgeEngine {
             drawCount = 0;
             p.setSkipDraw(false);
             g.log(p.getName() + " 受兵粮寸断影响，跳过摸牌");
+            // 徐晃【截辎】：一名其他角色跳过摸牌阶段后，徐晃摸一张牌
+            ThreeGeneralsSkills.notifyDrawSkipped(g, p);
         }
         if (drawCount > 0) {
             drawCards(g, p, drawCount);

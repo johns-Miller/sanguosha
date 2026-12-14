@@ -64,6 +64,10 @@
         >轮</button>
         <span class="room-id">房间 {{ state.roomId }}</span>
         <span v-if="state.dragonTiger" class="chip mode-chip">龙虎斗 2v2</span>
+        <span v-if="state.douDizhu" class="chip mode-chip">斗地主</span>
+        <span v-if="state.douDizhu && state.dizhuSeat >= 0" class="chip">
+          地主 {{ seatName(state.dizhuSeat) }} · 底分 {{ state.baseScore }}
+        </span>
         <span v-if="isWatcher" class="chip watch-chip">观战</span>
         <span v-if="state.status !== 'CHOOSING'" class="chip">第 {{ state.round }} 轮</span>
         <span v-if="state.status !== 'CHOOSING'" class="chip phase">{{ state.phaseCn }}</span>
@@ -234,8 +238,19 @@
         <section v-else-if="state.status === 'CHOOSING'" class="choosing">
           <template v-if="isWatcher">
             <h2>选将中</h2>
+            <div v-if="lordPlayer" class="lord-pick-banner" :class="{ revealed: lordPlayer.generalPicked }">
+              <span class="lord-pick-tag">主公</span>
+              <span v-if="lordPlayer.generalPicked">
+                主公【{{ lordPlayer.name }}】已选择 <b>{{ lordPlayer.general }}</b>
+                <span v-if="lordPlayer.kingdom" class="cand-kingdom" :class="'k-' + kClass(lordPlayer.kingdom)">{{ lordPlayer.kingdom }}</span>
+                <span v-if="lordPlayer.skills?.length" class="lord-pick-skills">
+                  {{ lordPlayer.skills.map((sk) => sk.cn).join(' / ') }}
+                </span>
+              </span>
+              <span v-else>等待主公【{{ lordPlayer.name }}】选择武将…</span>
+            </div>
             <p class="wait-sub">
-              {{ state.freeMode ? '自由模式：玩家可以从全部武将中任选' : `玩家正在从三个随机武将中三选一（${state.generalPoolCn || '经典'}池，每人还能整组重随一次）` }}，全部选完后自动开局
+              {{ state.freeMode ? '自由模式：玩家可以从全部武将中任选' : `玩家正在从三个随机武将中三选一（${state.generalPoolCn || '经典'}池，每人还能整组重随一次）` }}；身份局由主公先选并公开，随后其他人开始选，全部选完后自动开局
             </p>
             <div class="choosing-others">
               <span
@@ -247,6 +262,32 @@
             </div>
           </template>
           <template v-else>
+            <div v-if="lordPlayer" class="lord-pick-banner" :class="{ revealed: lordPlayer.generalPicked }">
+              <span class="lord-pick-tag">主公</span>
+              <span v-if="lordPlayer.generalPicked">
+                主公【{{ lordPlayer.name === me?.name ? '你' : lordPlayer.name }}】已选择 <b>{{ lordPlayer.general }}</b>
+                <span v-if="lordPlayer.kingdom" class="cand-kingdom" :class="'k-' + kClass(lordPlayer.kingdom)">{{ lordPlayer.kingdom }}</span>
+                <span v-if="lordPlayer.skills?.length" class="lord-pick-skills">
+                  {{ lordPlayer.skills.map((sk) => sk.cn).join(' / ') }}
+                </span>
+              </span>
+              <span v-else>等待主公【{{ lordPlayer.name }}】选择武将…</span>
+            </div>
+            <template v-if="waitingForLord">
+              <h2>等待主公选择武将</h2>
+              <p class="wait-sub">
+                主公【{{ lordPlayer.name }}】正在选择；主公选定并公开后，其他玩家再开始选将。
+              </p>
+              <div class="choosing-others">
+                <span
+                  v-for="p in state.players"
+                  :key="'wl-' + p.seat"
+                  class="other-chip"
+                  :class="{ done: p.generalPicked }"
+                >{{ p.name }} · {{ p.quit ? '已退出' : (p.generalPicked ? '已选择' : '等待主公') }}</span>
+              </div>
+            </template>
+            <template v-else>
             <h2>选择你的武将</h2>
             <p v-if="state.freeMode" class="wait-sub">
               自由模式：全部 {{ allGeneralCount }} 名武将（含神将、乐·蔡文姬）任选，可与别人选同一个；选完还能改选
@@ -295,7 +336,7 @@
             <div class="cand-actions">
               <el-button
                 type="primary" size="large"
-                :disabled="!pickedGeneral || (mePicked && pickedGeneral === me.general)"
+                :disabled="!pickedGeneral || (mePicked && pickedGeneral === me.general) || (mePicked && lordPickFrozen)"
                 @click="confirmPick"
               >{{ mePicked ? '改 选 这 名 武 将' : '确 认 选 将' }}</el-button>
               <el-button
@@ -304,10 +345,13 @@
                 :disabled="!canReroll"
                 @click="doReroll"
               >{{ canReroll ? '重 随 一 次' : '重随已用完' }}</el-button>
-              <el-button v-if="mePicked" size="large" plain @click="cancelPick">
+              <el-button v-if="mePicked && !lordPickFrozen" size="large" plain @click="cancelPick">
                 取 消 选 择
               </el-button>
-              <p v-if="mePicked" class="hint">
+              <p v-if="mePicked && lordPickFrozen" class="hint">
+                你已选择【{{ me.general }}】；其他玩家已开始选将，主公的武将不能再改选
+              </p>
+              <p v-else-if="mePicked" class="hint">
                 你已选择【{{ me.general }}】，可以取消后重选，也可以直接点另一名武将改选
               </p>
               <p v-else-if="candidatesOld.length" class="hint">
@@ -322,6 +366,7 @@
                 :class="{ done: p.generalPicked }"
               >{{ p.name }} · {{ p.quit ? '已退出' : (p.generalPicked ? '已选择' : '选择中') }}</span>
             </div>
+            </template>
           </template>
         </section>
 
@@ -356,6 +401,17 @@
                     <el-button size="small" type="danger" :disabled="selectedDiscards.length !== 2"
                                @click="confirmGuanshi">发动</el-button>
                     <el-button size="small" type="warning" @click="doRespond(null)">放弃</el-button>
+                  </template>
+                  <template v-else-if="isFeiyangMode">
+                    <span class="pp-text">【飞扬】选一种判定跳过{{ feiyangJudge ? '：' + judgeLabel(feiyangJudge) : '' }}，弃 2 张手牌（{{ selectedDiscards.length }}/2）</span>
+                    <el-button v-for="jid in (pending.options || [])" :key="jid" size="small"
+                               :type="feiyangJudge === jid ? 'danger' : ''" @click="feiyangJudge = jid">
+                      {{ judgeLabel(jid) }}
+                    </el-button>
+                    <el-button size="small" type="success"
+                               :disabled="!feiyangJudge || selectedDiscards.length !== 2"
+                               @click="confirmFeiyang">发动</el-button>
+                    <el-button size="small" type="warning" @click="declineFeiyang">放弃</el-button>
                   </template>
                   <template v-else-if="isRespondMode">
                     <span class="pp-text">{{ respondHint }}</span>
@@ -406,6 +462,17 @@
           </div>
           <div v-if="!state.chat || !state.chat.length" class="chat-empty">还没有消息</div>
         </div>
+        <div class="chat-presets">
+          <span class="chat-presets-label">快捷语</span>
+          <button
+            v-for="(t, i) in PRESET_CHATS"
+            :key="'preset-' + i"
+            type="button"
+            class="chat-preset"
+            :title="t"
+            @click="sendPreset(t)"
+          >{{ t }}</button>
+        </div>
         <div class="chat-input">
           <el-input
             v-model="chatText"
@@ -432,6 +499,7 @@
           :title="sk.desc"
           :class="{ 'skill-used': (sk.name === me.skill && me.skillUsed)
             || (sk.name === 'XIONGLUAN' && me.xiongluanUsed)
+            || (sk.name === 'LUANWU' && me.luanwuUsed)
             || (sk.name === 'QIMOU' && me.qimouUsed)
             || (sk.name === 'SHUANGXIONG' && me.shuangxiongUsed) }"
         >{{ sk.cn }}</span>
@@ -607,6 +675,10 @@
       <div class="over">
         <div class="winner">{{ state.winner }} 获胜</div>
         <div class="my-role-final">你的身份：{{ state.myRoleCn }}</div>
+        <template v-if="state.douDizhu">
+          <div class="my-role-final">底分 {{ state.baseScore }} 分场（底注 1000 豆，地主输赢翻倍）</div>
+          <div v-if="beansAfter != null" class="my-role-final">欢乐豆余额：{{ beansAfter }}</div>
+        </template>
       </div>
       <template #footer>
         <el-button type="primary" @click="backToLobby">返回大厅</el-button>
@@ -890,7 +962,8 @@
         <div class="star-title">【蛊惑】</div>
         <div class="star-sub">
           扣置一张手牌并声明一种基本牌或普通锦囊牌，令一名其他角色选择是否质疑。
-          质疑者若判断错误会失去 1 点体力；若判断正确，此牌作废。
+          质疑错误者失去 1 点体力，此牌仍按声明结算；质疑正确则此牌作废，质疑者摸一张牌。
+          手牌足够时可在同一出牌阶段多次发动（标于吉）。
         </div>
         <div class="star-section">
           <div class="star-label">选择扣置的手牌</div>
@@ -1073,6 +1146,186 @@
         <div class="star-actions">
           <el-button type="danger" @click="chooseBaonue(true)">进行判定</el-button>
           <el-button @click="chooseBaonue(false)">放弃</el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 曹丕【行殇】：是否获得阵亡角色的所有牌 -->
+    <div v-if="isXingshangMode" class="star-mask">
+      <div class="star-panel luoyi-panel">
+        <OverlayCollapseButton @click="collapseOverlay" />
+        <div class="star-title">【行殇】获得了阵亡角色的牌</div>
+        <div class="star-sub">{{ pending.prompt }}</div>
+        <div class="star-actions">
+          <el-button type="danger" @click="chooseXingshang(true)">获得这些牌</el-button>
+          <el-button @click="chooseXingshang(false)">放弃</el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 曹丕【放逐】：令一名其他角色摸牌并翻面 -->
+    <div v-if="isFangzhuMode" class="star-mask">
+      <div class="star-panel luoyi-panel">
+        <OverlayCollapseButton @click="collapseOverlay" />
+        <div class="star-title">【放逐】选择一名其他角色</div>
+        <div class="star-sub">
+          令其摸 {{ pending.need }} 张牌（你已损失的体力值），然后其翻面（背面朝上，将跳过下一个回合）。
+        </div>
+        <div class="star-section">
+          <div class="tuxi-seats">
+            <el-button
+              v-for="p in fangzhuOptions"
+              :key="'fz-' + p.seat"
+              size="small"
+              type="warning"
+              @click="chooseFangzhu(p.seat)"
+            >{{ p.name }}（{{ p.hp }}/{{ p.maxHp }}）{{ p.flipped ? '·已翻面' : '' }}</el-button>
+          </div>
+        </div>
+        <div class="star-actions">
+          <el-button @click="chooseFangzhu(null)">不发动</el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 曹丕【颂威】：是否令主公摸一张牌 -->
+    <div v-if="isSongweiMode" class="star-mask">
+      <div class="star-panel luoyi-panel">
+        <OverlayCollapseButton @click="collapseOverlay" />
+        <div class="star-title">【颂威】是否令主公摸牌？</div>
+        <div class="star-sub">主公技：你的黑色判定牌生效后，可以令主公摸 1 张牌。</div>
+        <div class="star-actions">
+          <el-button type="danger" @click="chooseSongwei(true)">令主公摸 1 张</el-button>
+          <el-button @click="chooseSongwei(false)">放弃</el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 孙坚【英魂】：准备阶段开始时，令一名其他角色摸 X 弃 1，或摸 1 弃 X -->
+    <div v-if="isYinghunMode" class="star-mask">
+      <div class="star-panel luoyi-panel">
+        <OverlayCollapseButton @click="collapseOverlay" />
+        <div class="star-title">【英魂】选择一项</div>
+        <div class="star-sub">
+          你已损失 {{ pending.need }} 点体力（X={{ pending.need }}）：
+          1.令一名其他角色摸 {{ pending.need }} 张牌，然后弃置一张牌；
+          2.令一名其他角色摸一张牌，然后弃置 {{ pending.need }} 张牌。
+        </div>
+        <div class="star-section">
+          <div class="star-label">第一步：选择选项</div>
+          <div class="star-actions">
+            <el-button
+              :type="yinghunMode === 1 ? 'primary' : ''"
+              size="small"
+              @click="yinghunMode = 1"
+            >选项 1：摸 {{ pending.need }} 弃 1</el-button>
+            <el-button
+              :type="yinghunMode === 2 ? 'primary' : ''"
+              size="small"
+              @click="yinghunMode = 2"
+            >选项 2：摸 1 弃 {{ pending.need }}</el-button>
+          </div>
+        </div>
+        <div class="star-section">
+          <div class="star-label">第二步：选择一名其他角色</div>
+          <div class="tuxi-seats">
+            <el-button
+              v-for="p in yinghunOptions"
+              :key="'yh-' + p.seat"
+              size="small"
+              type="warning"
+              :disabled="!yinghunMode"
+              @click="chooseYinghun(p.seat)"
+            >{{ p.name }}（手牌 {{ p.handCount }}）</el-button>
+          </div>
+        </div>
+        <div class="star-actions">
+          <el-button @click="chooseYinghun(null)">不发动</el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 孟获【再起】：是否放弃摸牌，亮出 X 张牌回血 -->
+    <div v-if="isZaiqiMode" class="star-mask">
+      <div class="star-panel luoyi-panel">
+        <OverlayCollapseButton @click="collapseOverlay" />
+        <div class="star-title">【再起】是否发动？</div>
+        <div class="star-sub">
+          摸牌阶段开始时，若你已受伤，可以放弃摸牌：从牌堆顶亮出 X 张牌（X 为你已损失的体力值），
+          回复等同于其中红桃牌数量的体力，红桃牌置入弃牌堆，其余牌收进手牌。
+        </div>
+        <div class="luoyi-note">已损失 {{ pending.need }} 点体力 · 将亮出 {{ pending.need }} 张牌</div>
+        <div class="star-actions">
+          <el-button type="primary" @click="chooseZaiqi(true)">发动再起（亮 {{ pending.need }} 张）</el-button>
+          <el-button @click="chooseZaiqi(false)">不发动（正常摸 2 张）</el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 庞德【鞬出】：弃置目标一张牌 -->
+    <div v-if="isJianduMode" class="star-mask">
+      <div class="star-panel luoyi-panel">
+        <OverlayCollapseButton @click="collapseOverlay" />
+        <div class="star-title">【鞬出】弃置【{{ jianduTargetName }}】一张牌</div>
+        <div class="star-sub">
+          弃置装备牌：此【杀】不可被【闪】响应；弃置手牌：该角色获得此【杀】。
+          手牌不可见，只能随机弃置一张。
+        </div>
+        <div class="star-section">
+          <div class="star-label">装备区</div>
+          <div class="star-cards">
+            <PlayingCard
+              v-for="c in jianduEquips"
+              :key="'jd-' + c.id"
+              :card="c"
+              :selected="false"
+              @click="chooseJiandu(c.id)"
+            />
+            <span v-if="!jianduEquips.length" class="star-label">无装备</span>
+          </div>
+        </div>
+        <div class="star-actions">
+          <el-button v-if="pending.need > 0" type="warning" @click="chooseJiandu(-1)">
+            随机弃置一张手牌（{{ pending.need }} 张）
+          </el-button>
+          <el-button @click="chooseJiandu(null)">不发动</el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 贾诩【乱武】：对距离最近的角色使用一张【杀】，否则失去 1 点体力 -->
+    <div v-if="isLuanwuMode" class="star-mask">
+      <div class="star-panel luoyi-panel">
+        <OverlayCollapseButton @click="collapseOverlay" />
+        <div class="star-title">【乱武】</div>
+        <div class="star-sub">{{ pending.prompt }}</div>
+        <div class="star-section">
+          <div class="star-label">选择一张【杀】</div>
+          <div class="star-cards">
+            <PlayingCard
+              v-for="c in luanwuCards"
+              :key="'lw-' + c.id"
+              :card="c"
+              :selected="luanwuCard === c.id"
+              @click="luanwuCard = c.id"
+            />
+          </div>
+        </div>
+        <div class="star-section">
+          <div class="star-label">选择目标（与你的距离最近）</div>
+          <div class="tuxi-seats">
+            <el-button
+              v-for="p in luanwuTargets"
+              :key="'lwt-' + p.seat"
+              size="small"
+              type="warning"
+              :disabled="!luanwuCard"
+              @click="chooseLuanwu(p.seat)"
+            >{{ p.name }}（{{ p.hp }}/{{ p.maxHp }}）</el-button>
+          </div>
+        </div>
+        <div class="star-actions">
+          <el-button type="danger" @click="chooseLuanwu(null)">不出【杀】，失去 1 点体力</el-button>
         </div>
       </div>
     </div>
@@ -1576,6 +1829,29 @@
       </div>
     </div>
 
+    <!-- 斗地主：叫分抢地主 -->
+    <div v-if="isBidMode" class="star-mask">
+      <div class="star-panel">
+        <OverlayCollapseButton @click="collapseOverlay" />
+        <div class="star-title">叫分抢地主</div>
+        <div class="star-sub">{{ pending.prompt }}</div>
+        <div class="star-section">
+          <div class="star-label">你的手牌</div>
+          <div class="star-cards">
+            <PlayingCard v-for="c in state.hand" :key="'bid-' + c.id" :card="c" />
+          </div>
+        </div>
+        <div class="star-actions">
+          <el-button
+            v-for="s in bidOptions"
+            :key="'bido-' + s"
+            :type="s === 0 ? 'default' : 'primary'"
+            @click="chooseBid(s)"
+          >{{ s === 0 ? '不叫' : s + ' 分' }}</el-button>
+        </div>
+      </div>
+    </div>
+
     <!-- 夏侯渊【神速】：回合开始选择至多三项 -->
     <div v-if="isShensuMode" class="star-mask">
       <div class="star-panel">
@@ -1727,6 +2003,227 @@
           <el-button type="primary" :disabled="!jushouCardId" @click="confirmJushouChoice">
             确认
           </el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 鲁肃【好施】：是否多摸两张 -->
+    <div v-if="isHaoshiMode" class="star-mask">
+      <div class="star-panel">
+        <OverlayCollapseButton @click="collapseOverlay" />
+        <div class="star-title">【好施】是否多摸两张？</div>
+        <div class="star-sub">
+          多摸两张牌；若摸牌后手牌数大于 5，需要将一半（向下取整）的手牌交给一名手牌最少的其他角色。
+        </div>
+        <div class="star-actions">
+          <el-button type="danger" @click="chooseHaoshi(true)">多摸两张</el-button>
+          <el-button @click="chooseHaoshi(false)">正常摸牌</el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 鲁肃【好施】：交出一半手牌 -->
+    <div v-if="isHaoshiGiveMode" class="star-mask">
+      <div class="star-panel">
+        <OverlayCollapseButton @click="collapseOverlay" />
+        <div class="star-title">【好施】交出 {{ pending.need }} 张手牌</div>
+        <div class="star-sub">选择 {{ pending.need }} 张手牌，交给一名手牌最少的其他角色。</div>
+        <div class="star-section">
+          <div class="star-label">选择手牌（{{ haoshiGiveIds.length }}/{{ pending.need }}）</div>
+          <div class="star-cards">
+            <PlayingCard
+              v-for="c in haoshiGiveCards"
+              :key="'hsg-' + c.id"
+              :card="c"
+              :selected="haoshiGiveIds.includes(c.id)"
+              @click="toggleHaoshiGive(c.id)"
+            />
+          </div>
+        </div>
+        <div class="star-section">
+          <div class="star-label">交给</div>
+          <div class="tuxi-seats">
+            <el-button
+              v-for="s in (pending.seatOptions || [])"
+              :key="'hsg-t-' + s"
+              size="small"
+              :type="haoshiGiveTarget === s ? 'primary' : 'default'"
+              @click="haoshiGiveTarget = s"
+            >{{ seatName(s) }}</el-button>
+          </div>
+        </div>
+        <div class="star-actions">
+          <el-button type="primary"
+                     :disabled="haoshiGiveIds.length !== pending.need || haoshiGiveTarget == null"
+                     @click="confirmHaoshiGive">确认交出</el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 鲁肃【缔盟】：弃 X 张牌 -->
+    <div v-if="isDimengMode" class="star-mask">
+      <div class="star-panel">
+        <OverlayCollapseButton @click="collapseOverlay" />
+        <div class="star-title">【缔盟】弃置 {{ pending.need }} 张手牌</div>
+        <div class="star-sub">
+          【{{ seatName(pending.options?.[0]) }}】与【{{ seatName(pending.options?.[1]) }}】手牌数相差
+          {{ pending.need }}；弃置等量手牌后，两人交换手牌。
+        </div>
+        <div class="star-section">
+          <div class="star-label">选择手牌（{{ dimengIds.length }}/{{ pending.need }}）</div>
+          <div class="star-cards">
+            <PlayingCard
+              v-for="c in state.hand"
+              :key="'dm-' + c.id"
+              :card="c"
+              :selected="dimengIds.includes(c.id)"
+              @click="toggleDimengCard(c.id)"
+            />
+          </div>
+        </div>
+        <div class="star-actions">
+          <el-button type="primary" :disabled="dimengIds.length !== pending.need"
+                     @click="confirmDimeng">确认弃牌</el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 张郃【巧变】：弃一张手牌跳过当前阶段 -->
+    <div v-if="isQiaobianMode" class="star-mask">
+      <div class="star-panel">
+        <OverlayCollapseButton @click="collapseOverlay" />
+        <div class="star-title">【巧变】跳过{{ state.phaseCn }}阶段</div>
+        <div class="star-sub">{{ pending.prompt }}</div>
+        <div class="star-section">
+          <div class="star-label">选择 1 张手牌弃置</div>
+          <div class="star-cards">
+            <PlayingCard
+              v-for="c in state.hand"
+              :key="'qb-' + c.id"
+              :card="c"
+              :selected="qiaobianCardId === c.id"
+              @click="qiaobianCardId = qiaobianCardId === c.id ? null : c.id"
+            />
+          </div>
+        </div>
+        <div class="star-actions">
+          <el-button type="danger" :disabled="qiaobianCardId == null"
+                     @click="confirmQiaobian">发动巧变</el-button>
+          <el-button @click="declineQiaobian">放弃</el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 张郃【巧变】：跳过摸牌后拿牌 -->
+    <div v-if="isQiaobianTakeMode" class="star-mask">
+      <div class="star-panel">
+        <OverlayCollapseButton @click="collapseOverlay" />
+        <div class="star-title">【巧变】获得一至两名角色各一张手牌</div>
+        <div class="star-sub">选择一至两名有手牌的其他角色（随机获得其一张手牌），也可以放弃。</div>
+        <div class="star-section">
+          <div class="tuxi-seats">
+            <el-button
+              v-for="s in (pending.options || [])"
+              :key="'qbt-' + s"
+              size="small"
+              :type="qiaobianTakeSeats.includes(s) ? 'primary' : 'default'"
+              @click="toggleQiaobianTake(s)"
+            >{{ seatName(s) }}</el-button>
+          </div>
+        </div>
+        <div class="star-actions">
+          <el-button type="primary" :disabled="qiaobianTakeSeats.length === 0"
+                     @click="confirmQiaobianTake">确认</el-button>
+          <el-button @click="skipQiaobianTake">放弃</el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 张郃【巧变】：跳过出牌后移牌 -->
+    <div v-if="isQiaobianMoveMode" class="star-mask">
+      <div class="star-panel">
+        <OverlayCollapseButton @click="collapseOverlay" />
+        <div class="star-title">【巧变】移动场上的一张牌</div>
+        <div class="star-sub">选择一张判定区 / 装备区的牌和一名目标角色，将该牌移到其对应空区域；也可以放弃。</div>
+        <div class="star-section">
+          <div class="star-cards">
+            <div v-for="f in qiaobianFieldCards" :key="'qbf-' + f.card.id" class="field-card-pick">
+              <PlayingCard
+                :card="f.card"
+                :selected="qiaobianMoveCardId === f.card.id"
+                @click="selectQiaobianMove(f)"
+              />
+              <span class="field-owner">{{ f.ownerName }}</span>
+            </div>
+          </div>
+        </div>
+        <div v-if="qiaobianSelectedMove" class="star-section">
+          <div class="star-label">移动到</div>
+          <div class="tuxi-seats">
+            <el-button
+              v-for="p in qiaobianMoveTargets"
+              :key="'qbm-' + p.seat"
+              size="small"
+              :type="qiaobianMoveTarget === p.seat ? 'primary' : 'default'"
+              @click="qiaobianMoveTarget = p.seat"
+            >{{ p.name }}</el-button>
+          </div>
+        </div>
+        <div class="star-actions">
+          <el-button type="primary" :disabled="!qiaobianMoveReady" @click="confirmQiaobianMove">
+            确认移动
+          </el-button>
+          <el-button @click="skipQiaobianMove">放弃</el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 邓艾【屯田】：是否判定 -->
+    <div v-if="isTuntianMode" class="star-mask">
+      <div class="star-panel">
+        <OverlayCollapseButton @click="collapseOverlay" />
+        <div class="star-title">【屯田】是否判定？</div>
+        <div class="star-sub">非红桃的判定牌将置于你的武将牌上成为【田】，你与其他角色的距离 -【田】数。</div>
+        <div class="star-actions">
+          <el-button type="danger" @click="chooseTuntian(true)">判定</el-button>
+          <el-button @click="chooseTuntian(false)">放弃</el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 邓艾【急袭】：一张【田】当【顺手牵羊】 -->
+    <div v-if="jixiMode" class="star-mask">
+      <div class="star-panel">
+        <OverlayCollapseButton @click="collapseOverlay" />
+        <div class="star-title">【急袭】选择一张【田】</div>
+        <div class="star-sub">将一张【田】当【顺手牵羊】使用（距离 1 以内），选择目标后确认。</div>
+        <div class="star-section">
+          <div class="star-cards">
+            <PlayingCard
+              v-for="c in (me.tian || [])"
+              :key="'jx-' + c.id"
+              :card="c"
+              :selected="jixiCardId === c.id"
+              @click="jixiCardId = jixiCardId === c.id ? null : c.id"
+            />
+          </div>
+        </div>
+        <div class="star-section">
+          <div class="star-label">目标</div>
+          <div class="tuxi-seats">
+            <el-button
+              v-for="p in jixiTargets"
+              :key="'jxt-' + p.seat"
+              size="small"
+              :type="jixiTarget === p.seat ? 'primary' : 'default'"
+              @click="jixiTarget = p.seat"
+            >{{ p.name }}</el-button>
+          </div>
+        </div>
+        <div class="star-actions">
+          <el-button type="primary" :disabled="!jixiCardId || jixiTarget == null"
+                     @click="confirmJixi">发动急袭</el-button>
+          <el-button @click="jixiMode = false">取消</el-button>
         </div>
       </div>
     </div>
@@ -1995,13 +2492,19 @@ import {
   lvxinChoice, yaowu, mulligan, xiongmStart, xiongmPut, jiufaStart, jiufaPick,
   shensu, shensuTarget, jushou, jushouChoice, jiewei, pojun, duanmai, fenji,
   guhuo, guhuoAsk, quhu, quhuResp, quhuDamage, jieming, nieyu, tianyi, tianyiResp,
-  shuangxiong, bengkui, baonue,
+  shuangxiong, bengkui, baonue, xingshang, fangzhu, songwei,
+  yinghun, zaiqi, jiandu, luanwu, bidDizhu, feiyang as feiyangApi,
+  haoshi as haoshiApi, haoshiGive as haoshiGiveApi, dimeng as dimengApi,
+  qiaobian as qiaobianApi, qiaobianTake as qiaobianTakeApi,
+  qiaobianMove as qiaobianMoveApi, tuntian as tuntianApi, jixi as jixiApi,
   congjian, kuanggu,
   surrender as surrenderApi, surrenderVote as surrenderVoteApi,
   surrenderWithdraw as surrenderWithdrawApi,
   reroll as rerollApi, setGeneralPool as setGeneralPoolApi
 } from '../api/game'
 import { getPlayerId, getSavedName } from '../utils/player'
+import { getToken, saveUser } from '../utils/auth'
+import { me as fetchMe } from '../api/auth'
 
 const route = useRoute()
 const router = useRouter()
@@ -2104,16 +2607,23 @@ const currentPlayer = computed(
 
 const SHA_TYPES = ['SHA', 'HUOSHA', 'LEISHA']
 const TARGET_TYPES = [...SHA_TYPES, 'JUEDOU', 'GUOHE', 'SHUNSHOU', 'LEIBU', 'BINGLIANG', 'HUOGONG', 'TIEXUO', 'JIEDA']
+/** 锦囊牌（含延时锦囊），用于【帷幕】的黑色锦囊判断 */
+const TRICK_TYPES = ['NANMAN', 'WANJIAN', 'JUEDOU', 'GUOHE', 'SHUNSHOU', 'LEIBU', 'BINGLIANG', 'HUOGONG', 'TIEXUO', 'JIEDA', 'TAOYUAN', 'WUZHONG']
 
 /** 局内聊天 */
+const PRESET_CHATS = [
+  '快点儿吧，等到我花儿都谢了！',
+  '你这波操作，我看不懂但大受震撼',
+  '稳住，我们能赢！',
+  '牌不错，可惜马上就是我的了～',
+  '主公莫慌，我来护驾！'
+]
 const chatText = ref('')
 const chatBox = ref(null)
 /** 观战者没有座位，用本地昵称或随机观众名 */
 const watcherName = isWatcher ? (getSavedName() || '观众' + Math.random().toString(36).slice(2, 5)) : ''
 
-async function doChat() {
-  const t = chatText.value.trim()
-  if (!t) return
+async function sendChatText(t) {
   try {
     const res = await sendChat(roomId, {
       playerId,
@@ -2125,6 +2635,18 @@ async function doChat() {
   } catch (e) {
     ElMessage.error(e.message)
   }
+}
+
+async function doChat() {
+  const t = chatText.value.trim()
+  if (!t) return
+  await sendChatText(t)
+}
+
+/** 快捷语：点击立即发送，省去打字 */
+async function sendPreset(text) {
+  if (!text) return
+  await sendChatText(text)
 }
 
 /** 选将 */
@@ -2170,19 +2692,32 @@ const SKILL_RULES = {
   QIANGXI: { cards: [0, 1], targets: 1, label: '强袭', hint: '失去 1 点体力（不选牌），或弃置 1 张武器牌，对攻击范围内一名其他角色造成 1 点伤害', filter: 'weapon', targetFilter: 'attackRange' },
   XIONGLUAN: { cards: [0, 0], targets: 1, label: '雄乱', hint: '限定技：废除你的判定区和装备区（其中的牌全部弃置），指定一名其他角色；直到回合结束，你对其使用牌无距离和次数限制，且其不能使用或打出手牌' },
   QIMOU: { cards: [0, 0], targets: 0, label: '奇谋', hint: '限定技：失去任意点体力 X，本回合计算与其他角色的距离-X，且可以多使用 X 张【杀】' },
+  LUANWU: { cards: [0, 0], targets: 0, label: '乱武', hint: '限定技：令所有其他角色依次对与其距离最近的角色使用一张【杀】，否则失去 1 点体力' },
   QUHU: { cards: [1, 1], targets: 1, label: '驱虎', hint: '与一名体力值大于你的角色拼点：你赢则令其对你选择的另一名角色造成 1 点伤害，你输则其对你造成 1 点伤害', targetFilter: 'higherHp' },
   TIANYI: { cards: [1, 1], targets: 1, label: '天义', hint: '与一名角色拼点：你赢则本回合攻击范围无限、可额外使用一张【杀】；你输则本回合不能使用【杀】' },
   JIUCHI: { cards: [1, 1], targets: 0, label: '酒池', hint: '选择一张黑桃手牌当【酒】使用', filter: 'spade' },
   SHUANGXIONG: { cards: [1, 1], targets: 1, label: '双雄', hint: '选择一张与判定牌颜色不同的手牌当【决斗】使用', filter: 'shuangxiong' },
+  LUANJI: { cards: [2, 2], targets: 0, label: '乱击', hint: '选择 2 张花色相同的手牌，当【万箭齐发】使用（打向所有其他角色）', filter: 'luanji' },
+  DIMENG: { cards: [0, 0], targets: 2, label: '缔盟', hint: '选择两名其他角色，弃 X 张手牌（X 为两人手牌数之差），令两人交换手牌' },
+  JIXI: { cards: [0, 0], targets: 0, label: '急袭', hint: '选择一张【田】当【顺手牵羊】使用' },
+  DUANLIANG: { cards: [1, 1], targets: 1, label: '断粮', hint: '选择 1 张黑色基本牌或装备牌当【兵粮寸断】使用；目标手牌数 ≥ 你的手牌数时对其使用无距离限制', filter: 'blackBasicOrEquip', targetFilter: 'bingliang' },
   // 龙魂：目标数由花色决定，这里用 'suit' 占位
   LONGHUN: { cards: [1, 1],  targets: 'suit', label: '龙魂', hint: '选 1 张牌：红桃当【桃】（不用选目标）、方块当火【杀】（选 1 个目标）；梅花当【闪】、黑桃当【无懈可击】只能在响应时打出', filter: 'longhun' }
 }
 /** 每回合只能发动一次的技能 */
-const ONE_SHOT_SKILLS = ['RENDE', 'ZHIENG', 'LIJIAN', 'JIEYIN', 'GONGXIN', 'QINGNANG', 'FANJIAN', 'LVXIN', 'LIMU', 'QIANGXI', 'XIONGLUAN', 'QIMOU', 'QUHU', 'TIANYI']
+const ONE_SHOT_SKILLS = ['RENDE', 'ZHIENG', 'LIJIAN', 'JIEYIN', 'GONGXIN', 'QINGNANG', 'FANJIAN', 'LVXIN', 'LIMU', 'QIANGXI', 'XIONGLUAN', 'QIMOU', 'QUHU', 'TIANYI', 'LUANWU', 'DIMENG']
 
 const me = computed(() => state.value?.players.find((p) => p.you) || null)
 const candidates = computed(() => me.value?.candidates || [])
 const mePicked = computed(() => !!me.value?.generalPicked)
+/** 身份局主公（龙虎斗 / 斗地主没有）；选将阶段用于「主公先选」流程 */
+const lordPlayer = computed(() => (state.value?.players || []).find((p) => p.role === 'LORD') || null)
+const iAmLord = computed(() => me.value?.role === 'LORD')
+/** 主公还没选完时，其他玩家只等待，不展示候选 */
+const waitingForLord = computed(() => !!lordPlayer.value && !lordPlayer.value.generalPicked && !iAmLord.value)
+/** 主公公开选将后，其他人一旦开始选，主公就不能再改选 / 取消 */
+const lordPickFrozen = computed(() => iAmLord.value
+  && (state.value?.players || []).some((p) => !p.you && p.generalPicked))
 /** 重随前的上一批候选（仍可选） */
 const candidatesOld = computed(() => me.value?.candidatesOld || [])
 /** 我还能不能整组重随一次 */
@@ -2208,7 +2743,7 @@ const poolChooseTip = computed(() => {
 const pickedGeneral = ref(null)
 /** 自由模式下的武将名搜索 */
 const candKeyword = ref('')
-const allGeneralCount = computed(() => candidates.value.length)
+const allGeneralCount = computed(() => state.value?.generalTotal || candidates.value.length)
 const shownCandidates = computed(() => {
   const list = candidates.value
   if (!state.value?.freeMode) return list
@@ -2516,6 +3051,17 @@ async function chooseMulligan(active) {
   await guard(() => mulligan(roomId, { playerId, active }))
 }
 
+// ---------------- 斗地主：叫分抢地主 ----------------
+
+const isBidMode = computed(
+  () => !!pending.value && pending.value.yours && pending.value.type === 'DIZHU_BID'
+)
+const bidOptions = computed(() => pending.value?.options || [0])
+
+async function chooseBid(score) {
+  await guard(() => bidDizhu(roomId, { playerId, score }))
+}
+
 // ---------------- 夏侯渊：神速 ----------------
 
 const EQUIP_CATEGORIES = new Set(['WEAPON', 'ARMOR', 'PLUS_HORSE', 'MINUS_HORSE', 'TREASURE'])
@@ -2648,8 +3194,10 @@ const jieweiFieldCards = computed(() => {
 function jieweiSeatValid(info, p) {
   if (!info || !p || !p.alive || p.seat === info.ownerSeat) return false
   if (info.kind === 'equip') {
+    if (p.equipDisabled) return false
     return !(p.equips || []).some((e) => e.category === info.category)
   }
+  if (p.judgeDisabled) return false
   return !(p.judges || []).some((j) => j.type === info.card.type)
 }
 
@@ -3118,6 +3666,318 @@ async function chooseBaonue(active) {
   await guard(() => baonue(roomId, { playerId, active }))
 }
 
+// 斗地主地主【飞扬】：选一种判定跳过 + 弃 2 张手牌
+const isFeiyangMode = computed(
+  () => !!pending.value && pending.value.yours && pending.value.type === 'FEIYANG'
+)
+const feiyangJudge = ref(null)
+function judgeLabel(id) {
+  const j = (me.value?.judges || []).find((x) => x.id === id)
+  return j ? j.typeCn : '判定牌'
+}
+async function confirmFeiyang() {
+  if (!feiyangJudge.value) {
+    ElMessage.warning('请选择要跳过的那种判定')
+    return
+  }
+  if (selectedDiscards.value.length !== 2) {
+    ElMessage.warning('请选择 2 张手牌')
+    return
+  }
+  await guard(() => feiyangApi(roomId, {
+    playerId,
+    judgeCardId: feiyangJudge.value,
+    cardIds: [...selectedDiscards.value],
+  }))
+  selectedDiscards.value = []
+  feiyangJudge.value = null
+}
+async function declineFeiyang() {
+  await guard(() => feiyangApi(roomId, { playerId, judgeCardId: null, cardIds: [] }))
+  selectedDiscards.value = []
+  feiyangJudge.value = null
+}
+
+// ---------------- 鲁肃 / 张郃 / 邓艾 ----------------
+
+// 好施：是否多摸两张
+const isHaoshiMode = computed(
+  () => !!pending.value && pending.value.yours && pending.value.type === 'HAOSHI'
+)
+async function chooseHaoshi(active) {
+  await guard(() => haoshiApi(roomId, { playerId, active }))
+}
+
+// 好施：交出一半手牌
+const isHaoshiGiveMode = computed(
+  () => !!pending.value && pending.value.yours && pending.value.type === 'HAOSHI_GIVE'
+)
+const haoshiGiveIds = ref([])
+const haoshiGiveTarget = ref(null)
+const haoshiGiveCards = computed(() => {
+  const ids = pending.value?.options || []
+  return (state.value?.hand || []).filter((c) => ids.includes(c.id))
+})
+function toggleHaoshiGive(id) {
+  const i = haoshiGiveIds.value.indexOf(id)
+  if (i >= 0) { haoshiGiveIds.value.splice(i, 1); return }
+  if (haoshiGiveIds.value.length >= (pending.value?.need || 0)) return
+  haoshiGiveIds.value.push(id)
+}
+async function confirmHaoshiGive() {
+  if (haoshiGiveIds.value.length !== pending.value.need || haoshiGiveTarget.value == null) return
+  await guard(() => haoshiGiveApi(roomId, {
+    playerId,
+    cardIds: [...haoshiGiveIds.value],
+    targetSeat: haoshiGiveTarget.value,
+  }))
+  haoshiGiveIds.value = []
+  haoshiGiveTarget.value = null
+}
+
+// 缔盟：弃 X 张手牌
+const isDimengMode = computed(
+  () => !!pending.value && pending.value.yours && pending.value.type === 'DIMENG'
+)
+const dimengIds = ref([])
+function toggleDimengCard(id) {
+  const i = dimengIds.value.indexOf(id)
+  if (i >= 0) { dimengIds.value.splice(i, 1); return }
+  if (dimengIds.value.length >= (pending.value?.need || 0)) return
+  dimengIds.value.push(id)
+}
+async function confirmDimeng() {
+  if (dimengIds.value.length !== pending.value.need) return
+  await guard(() => dimengApi(roomId, { playerId, cardIds: [...dimengIds.value] }))
+  dimengIds.value = []
+}
+
+// 巧变：弃一张手牌跳过当前阶段
+const isQiaobianMode = computed(
+  () => !!pending.value && pending.value.yours && pending.value.type === 'QIAOBIAN'
+)
+const qiaobianCardId = ref(null)
+async function confirmQiaobian() {
+  if (qiaobianCardId.value == null) return
+  await guard(() => qiaobianApi(roomId, { playerId, cardIds: [qiaobianCardId.value] }))
+  qiaobianCardId.value = null
+}
+async function declineQiaobian() {
+  await guard(() => qiaobianApi(roomId, { playerId, cardIds: [] }))
+  qiaobianCardId.value = null
+}
+
+// 巧变：跳过摸牌后拿牌
+const isQiaobianTakeMode = computed(
+  () => !!pending.value && pending.value.yours && pending.value.type === 'QIAOBIAN_TAKE'
+)
+const qiaobianTakeSeats = ref([])
+function toggleQiaobianTake(seat) {
+  const i = qiaobianTakeSeats.value.indexOf(seat)
+  if (i >= 0) qiaobianTakeSeats.value.splice(i, 1)
+  else if (qiaobianTakeSeats.value.length < 2) qiaobianTakeSeats.value.push(seat)
+}
+async function confirmQiaobianTake() {
+  if (!qiaobianTakeSeats.value.length) return
+  await guard(() => qiaobianTakeApi(roomId, {
+    playerId, targetSeats: [...qiaobianTakeSeats.value],
+  }))
+  qiaobianTakeSeats.value = []
+}
+async function skipQiaobianTake() {
+  await guard(() => qiaobianTakeApi(roomId, { playerId, targetSeats: [] }))
+  qiaobianTakeSeats.value = []
+}
+
+// 巧变：跳过出牌后移牌
+const isQiaobianMoveMode = computed(
+  () => !!pending.value && pending.value.yours && pending.value.type === 'QIAOBIAN_MOVE'
+)
+const qiaobianMoveCardId = ref(null)
+const qiaobianMoveTarget = ref(null)
+const qiaobianFieldCards = computed(() => {
+  const out = []
+  for (const p of state.value?.players || []) {
+    if (!p.alive) continue
+    for (const c of p.equips || []) out.push({ card: c, ownerSeat: p.seat, ownerName: p.name, kind: 'equip', category: c.category })
+    for (const c of p.judges || []) out.push({ card: c, ownerSeat: p.seat, ownerName: p.name, kind: 'judge', category: c.category })
+  }
+  return out.filter((f) => qiaobianHasTarget(f))
+})
+function qiaobianHasTarget(info) {
+  return (state.value?.players || []).some((p) => jieweiSeatValid(info, p))
+}
+const qiaobianSelectedMove = computed(
+  () => qiaobianFieldCards.value.find((f) => f.card.id === qiaobianMoveCardId.value) || null
+)
+const qiaobianMoveTargets = computed(() =>
+  (state.value?.players || []).filter((p) => jieweiSeatValid(qiaobianSelectedMove.value, p))
+)
+const qiaobianMoveReady = computed(
+  () => !!qiaobianMoveCardId.value && qiaobianMoveTarget.value != null
+    && qiaobianMoveTargets.value.some((p) => p.seat === qiaobianMoveTarget.value)
+)
+function selectQiaobianMove(info) {
+  qiaobianMoveCardId.value = info.card.id
+  qiaobianMoveTarget.value = null
+}
+async function confirmQiaobianMove() {
+  if (!qiaobianMoveReady.value) return
+  await guard(() => qiaobianMoveApi(roomId, {
+    playerId,
+    moveCardId: qiaobianMoveCardId.value,
+    targetSeat: qiaobianMoveTarget.value,
+  }))
+  qiaobianMoveCardId.value = null
+  qiaobianMoveTarget.value = null
+}
+async function skipQiaobianMove() {
+  await guard(() => qiaobianMoveApi(roomId, {
+    playerId, moveCardId: null, targetSeat: null,
+  }))
+  qiaobianMoveCardId.value = null
+  qiaobianMoveTarget.value = null
+}
+
+// 屯田
+const isTuntianMode = computed(
+  () => !!pending.value && pending.value.yours && pending.value.type === 'TUNTIAN'
+)
+async function chooseTuntian(active) {
+  await guard(() => tuntianApi(roomId, { playerId, active }))
+}
+
+// 急袭（主动技能，面板自选【田】+ 目标）
+const jixiMode = ref(false)
+const jixiCardId = ref(null)
+const jixiTarget = ref(null)
+const jixiTargets = computed(() =>
+  (state.value?.players || []).filter((p) => p.alive && p.seat !== state.value?.mySeat
+    && (p.distance ?? 99) <= 1)
+)
+function openJixi() {
+  jixiMode.value = true
+  jixiCardId.value = null
+  jixiTarget.value = null
+}
+async function confirmJixi() {
+  if (!jixiCardId.value || jixiTarget.value == null) return
+  await guard(() => jixiApi(roomId, {
+    playerId, tianCardId: jixiCardId.value, targetSeat: jixiTarget.value,
+  }))
+  jixiMode.value = false
+  jixiCardId.value = null
+  jixiTarget.value = null
+}
+
+// ---------------- 曹丕 ----------------
+
+const isXingshangMode = computed(
+  () => !!pending.value && pending.value.yours && pending.value.type === 'XINGSHANG'
+)
+async function chooseXingshang(active) {
+  await guard(() => xingshang(roomId, { playerId, active }))
+}
+
+const isFangzhuMode = computed(
+  () => !!pending.value && pending.value.yours && pending.value.type === 'FANGZHU'
+)
+async function chooseFangzhu(targetSeat) {
+  await guard(() => fangzhu(roomId, { playerId, targetSeat }))
+}
+
+const isSongweiMode = computed(
+  () => !!pending.value && pending.value.yours && pending.value.type === 'SONGWEI'
+)
+async function chooseSongwei(active) {
+  await guard(() => songwei(roomId, { playerId, active }))
+}
+
+/** 【放逐】可选目标：pending.seatOptions */
+const fangzhuOptions = computed(() => {
+  const pd = pending.value
+  if (!pd || pd.type !== 'FANGZHU') return []
+  return (state.value?.players || []).filter((p) => (pd.seatOptions || []).includes(p.seat))
+})
+
+// ---------------- 孙坚 / 孟获 / 庞德 / 贾诩 ----------------
+
+/** 【英魂】当前选择的选项（1 = 摸 X 弃 1，2 = 摸 1 弃 X） */
+const yinghunMode = ref(1)
+
+const isYinghunMode = computed(
+  () => !!pending.value && pending.value.yours && pending.value.type === 'YINGHUN'
+)
+const yinghunOptions = computed(() => {
+  const pd = pending.value
+  if (!pd || pd.type !== 'YINGHUN') return []
+  return (state.value?.players || []).filter((p) => (pd.seatOptions || []).includes(p.seat))
+})
+async function chooseYinghun(targetSeat) {
+  if (targetSeat === null) {
+    await guard(() => yinghun(roomId, { playerId, active: false, mode: 1, targetSeat: null }))
+    return
+  }
+  await guard(() => yinghun(roomId, {
+    playerId, active: true, mode: yinghunMode.value, targetSeat
+  }))
+}
+
+const isZaiqiMode = computed(
+  () => !!pending.value && pending.value.yours && pending.value.type === 'ZAIQI'
+)
+async function chooseZaiqi(active) {
+  await guard(() => zaiqi(roomId, { playerId, active }))
+}
+
+const isJianduMode = computed(
+  () => !!pending.value && pending.value.yours && pending.value.type === 'JIANDU'
+)
+/** 【鞬出】目标与其装备区的牌 */
+const jianduTarget = computed(() => {
+  const pd = pending.value
+  if (!pd || pd.type !== 'JIANDU') return null
+  return (state.value?.players || []).find((p) => p.seat === pd.targetSeat) || null
+})
+const jianduTargetName = computed(() => jianduTarget.value?.name || '目标')
+const jianduEquips = computed(() => {
+  const pd = pending.value
+  if (!pd || pd.type !== 'JIANDU') return []
+  const ids = pd.options || []
+  return (jianduTarget.value?.equips || []).filter((c) => ids.includes(c.id))
+})
+async function chooseJiandu(cardId) {
+  await guard(() => jiandu(roomId, { playerId, cardId }))
+}
+
+const isLuanwuMode = computed(
+  () => !!pending.value && pending.value.yours && pending.value.type === 'LUANWU'
+)
+/** 【乱武】可用的【杀】来自手牌，目标来自 pending.seatOptions */
+const luanwuCard = ref(null)
+const luanwuCards = computed(() => {
+  const pd = pending.value
+  if (!pd || pd.type !== 'LUANWU') return []
+  const ids = pd.options || []
+  return (state.value?.hand || []).filter((c) => ids.includes(c.id))
+})
+const luanwuTargets = computed(() => {
+  const pd = pending.value
+  if (!pd || pd.type !== 'LUANWU') return []
+  return (state.value?.players || []).filter((p) => (pd.seatOptions || []).includes(p.seat))
+})
+async function chooseLuanwu(targetSeat) {
+  if (targetSeat === null) {
+    await guard(() => luanwu(roomId, { playerId, cardId: null, targetSeat: null }))
+    luanwuCard.value = null
+    return
+  }
+  await guard(() => luanwu(roomId, {
+    playerId, cardId: luanwuCard.value, targetSeat
+  }))
+  luanwuCard.value = null
+}
+
 async function chooseGuhuoAsk(doubt) {
   await guard(() => guhuoAsk(roomId, { playerId, doubt }))
 }
@@ -3247,6 +4107,8 @@ const isStarMode = computed(
     || isGuhuoAskMode.value || isPindianRespMode.value || isQuhuDamageMode.value
     || isJiemingMode.value || isNieyuMode.value
     || isShuangxiongMode.value || isBengkuiMode.value || isBaonueMode.value
+    || isXingshangMode.value || isFangzhuMode.value || isSongweiMode.value
+    || isYinghunMode.value || isZaiqiMode.value || isJianduMode.value || isLuanwuMode.value
 )
 /** 七星：起始固定 4 张；替换时最多 min(手牌, 星) 张 */
 const starMax = computed(() => {
@@ -3422,6 +4284,9 @@ function kindCn(kind, name) {
   // 【破军】是需要玩家选择是否发动的触发技，不能笼统显示为锁定技
   if (name === 'POJUN' || name === 'CONGJIAN' || name === 'KUANGGU') return '触发技'
   if (name === 'XIONGLUAN' || name === 'QIMOU') return '限定技'
+  if (name === 'ZAOXIAN') return '觉醒技'
+  if (name === 'XUEYI') return '主公技·锁定技'
+  if (name === 'SONGWEI') return '主公技'
   return { ACTIVE: '主动技', CONVERT: '转化技', PASSIVE: '锁定技' }[kind] || ''
 }
 const skillRule = computed(() => (mySkill.value ? SKILL_RULES[mySkill.value] || null : null))
@@ -3455,19 +4320,27 @@ function skillSeatBlock(r, p) {
   if (r.targetFilter === 'higherHp') {
     return (p.hp ?? 0) <= (me.value?.hp ?? 0);
   }
+  // 断粮：距离 1 以内，或目标手牌数 ≥ 你的手牌数（此时无距离限制）
+  if (r.targetFilter === 'bingliang') {
+    if ((p.judges || []).some((c) => c.type === 'BINGLIANG')) return true;
+    const handOk = (p.handCount || 0) >= (me.value?.handCount || 0);
+    return !handOk && (p.distance ?? 9) > 1;
+  }
   return false
 }
 const canUseSkill = computed(() => {
   if (!canPlayNow.value) return false
-  if (mySkill.value === 'GUHUO') return !me.value?.guhuoUsed
   if (mySkill.value === 'LIANHUAN') return true
+  if (mySkill.value === 'JIXI') return (me.value?.tianCount || 0) > 0
   if (mySkill.value === 'SHUANGXIONG') return !!me.value?.shuangxiongActive && !me.value?.shuangxiongUsed
   if (!skillRule.value) return false
   if (!ONE_SHOT_SKILLS.includes(mySkill.value)) return true
   const used = mySkill.value === 'XIONGLUAN' ? me.value?.xiongluanUsed
+    : mySkill.value === 'LUANWU' ? me.value?.luanwuUsed
     : mySkill.value === 'QIMOU' ? me.value?.qimouUsed
     : mySkill.value === 'QUHU' ? me.value?.quhuUsed
     : mySkill.value === 'TIANYI' ? me.value?.tianyiUsed
+    : mySkill.value === 'DIMENG' ? me.value?.dimengUsed
     : me.value?.skillUsed
   return !used
 })
@@ -3718,6 +4591,11 @@ function seatBlock(p) {
       && (p.judges || []).some((c) => c.type === t)) {
     return `【${p.name}】判定区已有【${selectedCard.value.typeCn}】`
   }
+  // 贾诩【帷幕】：黑色锦囊牌不能以他为目标（黑色延时锦囊同样不行）
+  const weimu = p.skill === 'WEIMU' || (p.skills || []).some((sk) => sk.name === 'WEIMU')
+  if (weimu && selectedCard.value?.red === false && TRICK_TYPES.includes(t)) {
+    return `【${p.name}】帷幕：不能被选择为黑色锦囊牌的目标`
+  }
   return ''
 }
 
@@ -3761,6 +4639,19 @@ function isDisabled(card) {
     if (r.filter === 'weapon') return card.category !== 'WEAPON'
     // 龙魂：出牌阶段只有红桃（桃）、方块（火杀）能用
     if (r.filter === 'longhun') return card.suit !== '♥' && card.suit !== '♦'
+    // 乱击：第二张必须与第一张花色相同
+    if (r.filter === 'luanji') {
+      if (skillCards.value.includes(card.id)) return false
+      if (skillCards.value.length !== 1) return false
+      const first = (state.value?.hand || []).find((x) => x.id === skillCards.value[0])
+      return !!first && first.suit !== card.suit
+    }
+    // 断粮：黑色基本牌或装备牌
+    if (r.filter === 'blackBasicOrEquip') {
+      const isEquip = ['WEAPON', 'ARMOR', 'PLUS_HORSE', 'MINUS_HORSE', 'TREASURE']
+        .includes(card.category)
+      return card.red || !(card.category === 'BASIC' || isEquip)
+    }
     if (r.cards[1] === 0) return true
     return false
   }
@@ -3793,6 +4684,10 @@ function enterSkill() {
   }
   if (mySkill.value === 'LIANHUAN') {
     enterLianhuan()
+    return
+  }
+  if (mySkill.value === 'JIXI') {
+    openJixi()
     return
   }
   skillMode.value = true
@@ -4091,6 +4986,20 @@ function onCardClick(card) {
       ElMessage.warning('【龙魂】梅花当【闪】、黑桃当【无懈可击】，只能在响应时打出；出牌阶段可用红桃当【桃】、方块当火【杀】')
       return
     }
+    if (r.filter === 'luanji') {
+      const first = (state.value?.hand || []).find((x) => x.id === skillCards.value[0])
+      if (first && first.suit !== card.suit) {
+        ElMessage.warning('【乱击】需要两张花色相同的手牌')
+        return
+      }
+    }
+    if (r.filter === 'blackBasicOrEquip') {
+      const isEquip = ['WEAPON', 'ARMOR', 'PLUS_HORSE', 'MINUS_HORSE', 'TREASURE'].includes(card.category)
+      if (card.red || !(card.category === 'BASIC' || isEquip)) {
+        ElMessage.warning('【断粮】只能选择黑色基本牌或装备牌')
+        return
+      }
+    }
     if (r.cards[1] === 0) {
       ElMessage.warning('【' + r.label + '】不需要选择手牌')
       return
@@ -4152,8 +5061,8 @@ function onCardClick(card) {
       canFireRespond.value && fireRespond.value && clicked?.type === 'SHA')
     return
   }
-  if (isDiscardMode.value || isGuanshiMode.value) {
-    const max = isGuanshiMode.value ? 2 : pending.value.need
+  if (isDiscardMode.value || isGuanshiMode.value || isFeiyangMode.value) {
+    const max = (isGuanshiMode.value || isFeiyangMode.value) ? 2 : pending.value.need
     const i = selectedDiscards.value.indexOf(card.id)
     if (i >= 0) selectedDiscards.value.splice(i, 1)
     else if (selectedDiscards.value.length < max) selectedDiscards.value.push(card.id)
@@ -4894,10 +5803,24 @@ watch(
   }
 )
 
+const beansAfter = ref(null)
+
 watch(
   () => state.value?.status,
-  (s) => {
-    if (s === 'FINISHED') overVisible.value = true
+  async (s) => {
+    if (s === 'FINISHED') {
+      overVisible.value = true
+      // 斗地主：刷新欢乐豆余额，结算结果已写在对局日志里
+      if (state.value?.douDizhu && getToken()) {
+        try {
+          const res = await fetchMe()
+          beansAfter.value = res.data.data?.beans ?? null
+          saveUser(res.data.data)
+        } catch (e) {
+          /* 静默：未登录或令牌失效时不影响结算展示 */
+        }
+      }
+    }
   }
 )
 
@@ -5135,6 +6058,14 @@ watch(
   () => `${state.value?.pending?.type || ''}#${state.value?.pending?.seat ?? -1}`,
   () => {
     selectedDiscards.value = []
+    feiyangJudge.value = null
+    haoshiGiveIds.value = []
+    haoshiGiveTarget.value = null
+    dimengIds.value = []
+    qiaobianCardId.value = null
+    qiaobianTakeSeats.value = []
+    qiaobianMoveCardId.value = null
+    qiaobianMoveTarget.value = null
     selectedCard.value = null
     selectedTargets.value = []
     pairCards.value = []
@@ -5157,6 +6088,7 @@ watch(
   () => state.value?.pending?.type,
   () => {
     selectedDiscards.value = []
+    feiyangJudge.value = null
     selectedCard.value = null
     selectedTargets.value = []
   }
@@ -5810,6 +6742,37 @@ function backToLobby() {
   color: #1a1a1a;
 }
 
+/* 主公先选：公开后的武将横幅 */
+.lord-pick-banner {
+  width: min(760px, 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 9px 16px;
+  border-radius: 10px;
+  border: 1px dashed #c9a24a;
+  background: #fffaf0;
+  color: #6b4d12;
+  font-size: 14px;
+}
+.lord-pick-banner.revealed {
+  border-style: solid;
+  background: #fff4d6;
+  box-shadow: 0 2px 10px rgba(190, 145, 40, 0.18);
+}
+.lord-pick-tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #b8860b;
+  color: #fff;
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+.lord-pick-banner b { color: #8a4b00; font-size: 16px; }
+.lord-pick-skills { color: #8a6d3b; font-size: 12px; }
+
 .cand-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
@@ -5942,6 +6905,36 @@ function backToLobby() {
   display: inline-block;
 }
 .chat-empty { color: #999; }
+
+.chat-presets {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 7px 10px 0;
+  background: #fafafa;
+}
+.chat-presets-label {
+  font-size: 11px;
+  color: #999;
+  line-height: 20px;
+  margin-right: 1px;
+}
+.chat-preset {
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: 10px;
+  border: 1px solid #e0c9a6;
+  background: #fff8ec;
+  color: #7a4b12;
+  font-size: 11px;
+  line-height: 16px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-preset:hover { background: #ffefd0; border-color: #c9a24a; }
 
 .chat-input {
   flex: 0 0 auto;

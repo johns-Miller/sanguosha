@@ -1,21 +1,4 @@
-import axios from 'axios'
-
-const http = axios.create({ baseURL: '/api', timeout: 15000 })
-
-http.interceptors.response.use(
-  (res) => {
-    // 后端业务错误统一为 HTTP 200 + code !== 0，这里转成异常，便于调用方 catch
-    const body = res?.data
-    if (body && typeof body.code === 'number' && body.code !== 0) {
-      return Promise.reject(new Error(body.message || '请求失败'))
-    }
-    return res
-  },
-  (err) => {
-    const msg = err?.response?.data?.message || err.message || '网络异常'
-    return Promise.reject(new Error(msg))
-  }
-)
+import { http } from './http'
 
 export const createRoom = (data) => http.post('/game/rooms', data)
 export const joinRoom = (roomId, data) => http.post(`/game/rooms/${roomId}/join`, data)
@@ -50,6 +33,19 @@ export const ganglieChoice = (roomId, data) =>
   http.post(`/game/rooms/${roomId}/ganglie-choice`, data)
 export const lieren = (roomId, data) => http.post(`/game/rooms/${roomId}/lieren`, data)
 export const luoyi = (roomId, data) => http.post(`/game/rooms/${roomId}/luoyi`, data)
+
+/** 斗地主地主【飞扬】：cardIds 为空表示放弃 */
+export const feiyang = (roomId, data) => http.post(`/game/rooms/${roomId}/feiyang`, data)
+
+// ---- 鲁肃 / 张郃 / 邓艾 ----
+export const haoshi = (roomId, data) => http.post(`/game/rooms/${roomId}/haoshi`, data)
+export const haoshiGive = (roomId, data) => http.post(`/game/rooms/${roomId}/haoshi-give`, data)
+export const dimeng = (roomId, data) => http.post(`/game/rooms/${roomId}/dimeng`, data)
+export const qiaobian = (roomId, data) => http.post(`/game/rooms/${roomId}/qiaobian`, data)
+export const qiaobianTake = (roomId, data) => http.post(`/game/rooms/${roomId}/qiaobian-take`, data)
+export const qiaobianMove = (roomId, data) => http.post(`/game/rooms/${roomId}/qiaobian-move`, data)
+export const tuntian = (roomId, data) => http.post(`/game/rooms/${roomId}/tuntian`, data)
+export const jixi = (roomId, data) => http.post(`/game/rooms/${roomId}/jixi`, data)
 export const lianying = (roomId, data) => http.post(`/game/rooms/${roomId}/lianying`, data)
 /** 张角【鬼道】：cardId 为空表示不替换 */
 export const guidao = (roomId, data) => http.post(`/game/rooms/${roomId}/guidao`, data)
@@ -71,6 +67,8 @@ export const lvxinChoice = (roomId, data) =>
 export const yaowu = (roomId, data) => http.post(`/game/rooms/${roomId}/yaowu`, data)
 /** 开局换牌：active=true 换全部初始手牌，false 保留 */
 export const mulligan = (roomId, data) => http.post(`/game/rooms/${roomId}/mulligan`, data)
+/** 斗地主【叫分抢地主】：score=0 不叫，1/2/3 叫分 */
+export const bidDizhu = (roomId, data) => http.post(`/game/rooms/${roomId}/bid`, data)
 /** 夏侯渊【神速】 */
 export const shensu = (roomId, data) => http.post(`/game/rooms/${roomId}/shensu`, data)
 export const shensuTarget = (roomId, data) => http.post(`/game/rooms/${roomId}/shensu-target`, data)
@@ -102,6 +100,18 @@ export const tianyiResp = (roomId, data) => http.post(`/game/rooms/${roomId}/tia
 export const shuangxiong = (roomId, data) => http.post(`/game/rooms/${roomId}/shuangxiong`, data)
 export const bengkui = (roomId, data) => http.post(`/game/rooms/${roomId}/bengkui`, data)
 export const baonue = (roomId, data) => http.post(`/game/rooms/${roomId}/baonue`, data)
+/** 曹丕【行殇】【放逐】【颂威】 */
+export const xingshang = (roomId, data) => http.post(`/game/rooms/${roomId}/xingshang`, data)
+export const fangzhu = (roomId, data) => http.post(`/game/rooms/${roomId}/fangzhu`, data)
+export const songwei = (roomId, data) => http.post(`/game/rooms/${roomId}/songwei`, data)
+// 孙坚【英魂】：active=false 放弃；mode=1 摸 X 弃 1，mode=2 摸 1 弃 X
+export const yinghun = (roomId, data) => http.post(`/game/rooms/${roomId}/yinghun`, data)
+// 孟获【再起】：是否放弃摸牌改为亮牌回血
+export const zaiqi = (roomId, data) => http.post(`/game/rooms/${roomId}/zaiqi`, data)
+// 庞德【鞬出】：弃置目标的一张牌，cardId 为空表示不发动
+export const jiandu = (roomId, data) => http.post(`/game/rooms/${roomId}/jiandu`, data)
+// 贾诩【乱武】：对距离最近的角色使用一张【杀】，否则失去 1 点体力
+export const luanwu = (roomId, data) => http.post(`/game/rooms/${roomId}/luanwu`, data)
 export const xiongmStart = (roomId, data) => http.post(`/game/rooms/${roomId}/xiongm-start`, data)
 export const xiongmPut = (roomId, data) => http.post(`/game/rooms/${roomId}/xiongm-put`, data)
 export const jiufaStart = (roomId, data) => http.post(`/game/rooms/${roomId}/jiufa-start`, data)
