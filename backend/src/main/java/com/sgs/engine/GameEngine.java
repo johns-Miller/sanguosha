@@ -47,7 +47,7 @@ public final class GameEngine {
             "曹操", "司马懿", "夏侯惇", "夏侯渊", "华佗", "郭嘉", "许褚", "祝融", "张辽", "陆逊",
             "周瑜", "张角", "吕布", "黄忠", "华雄", "刘焉", "曹仁", "裴秀",
             "周泰", "典韦", "张绣", "界·魏延",
-            "于吉", "荀彧", "庞统", "太史慈", "颜良文丑", "董卓",
+            "于吉", "荀彧", "庞统", "太史慈", "姜维", "颜良文丑", "董卓",
             "袁绍", "徐晃", "曹丕",
             "孙坚", "孟获", "庞德", "贾诩",
             "鲁肃", "张郃", "邓艾"
@@ -90,7 +90,7 @@ public final class GameEngine {
             JIE_XUSHENG, 0.50,
             YAO_ZHOUTAI, 0.10);
 
-    /** 自由模式可选的全部武将：45 名常规 + 11 名稀有（顺序即前端选将网格的展示顺序） */
+    /** 自由模式可选的全部武将：46 名常规 + 11 名稀有（顺序即前端选将网格的展示顺序） */
     public static final List<String> ALL_GENERALS;
 
     static {
@@ -246,6 +246,11 @@ public final class GameEngine {
         RebelSkills.bengkui(g, seat, option);
     }
 
+    /** 姜维【志继】：选择回复体力或摸牌，然后减体力上限并获得观星 */
+    public static void zhiji(Game g, int seat, int option) {
+        JiangWeiSkills.zhiji(g, seat, option);
+    }
+
     public static void baonue(Game g, int seat, boolean active) {
         RebelSkills.baonue(g, seat, active);
     }
@@ -391,6 +396,7 @@ public final class GameEngine {
         p.setShuangxiongUsed(false);
         p.setBengkuiDone(false);
         p.setFeiyangAsked(false);
+        p.setTiaoxinUsed(false);
         // 神速 / 解围的回合内状态不能带到新回合
         g.setShensuActive(false);
         g.setShensuRemaining(0);
@@ -448,6 +454,8 @@ public final class GameEngine {
     /** 准备阶段：诸葛亮【观星】、甄姬【洛神】先结算，再进入判定阶段 */
     static void startPreparePhase(Game g, Player p) {
         if (!g.isPlaying() || p == null || !p.isAlive()) return;
+        // 姜维【志继】：准备阶段开始时若没有手牌则觉醒
+        if (JiangWeiSkills.maybeZhiji(g, p)) return;
         // 邓艾【凿险】：准备阶段开始时若【田】≥3 则觉醒
         DengAiSkills.maybeZaoxian(g, p);
         if (p.hasSkill(Skill.GUANXING) && !g.getDeck().isEmpty()) {

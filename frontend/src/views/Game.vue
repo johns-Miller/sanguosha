@@ -1124,6 +1124,19 @@
       </div>
     </div>
 
+    <!-- 姜维【志继】：觉醒选项 -->
+    <div v-if="isZhijiMode" class="star-mask">
+      <div class="star-panel luoyi-panel">
+        <OverlayCollapseButton @click="collapseOverlay" />
+        <div class="star-title">【志继】觉醒</div>
+        <div class="star-sub">选择一项，然后减 1 点体力上限并获得「观星」：</div>
+        <div class="star-actions">
+          <el-button type="danger" @click="chooseZhiji(1)">回复 1 点体力</el-button>
+          <el-button type="warning" @click="chooseZhiji(2)">摸两张牌</el-button>
+        </div>
+      </div>
+    </div>
+
     <!-- 董卓【崩坏】：失去体力或减体力上限 -->
     <div v-if="isBengkuiMode" class="star-mask">
       <div class="star-panel luoyi-panel">
@@ -2492,7 +2505,7 @@ import {
   lvxinChoice, yaowu, mulligan, xiongmStart, xiongmPut, jiufaStart, jiufaPick,
   shensu, shensuTarget, jushou, jushouChoice, jiewei, pojun, duanmai, fenji,
   guhuo, guhuoAsk, quhu, quhuResp, quhuDamage, jieming, nieyu, tianyi, tianyiResp,
-  shuangxiong, bengkui, baonue, xingshang, fangzhu, songwei,
+  shuangxiong, bengkui, baonue, zhiji, xingshang, fangzhu, songwei,
   yinghun, zaiqi, jiandu, luanwu, bidDizhu, feiyang as feiyangApi,
   haoshi as haoshiApi, haoshiGive as haoshiGiveApi, dimeng as dimengApi,
   qiaobian as qiaobianApi, qiaobianTake as qiaobianTakeApi,
@@ -2697,6 +2710,7 @@ const SKILL_RULES = {
   TIANYI: { cards: [1, 1], targets: 1, label: '天义', hint: '与一名角色拼点：你赢则本回合攻击范围无限、可额外使用一张【杀】；你输则本回合不能使用【杀】' },
   JIUCHI: { cards: [1, 1], targets: 0, label: '酒池', hint: '选择一张黑桃手牌当【酒】使用', filter: 'spade' },
   SHUANGXIONG: { cards: [1, 1], targets: 1, label: '双雄', hint: '选择一张与判定牌颜色不同的手牌当【决斗】使用', filter: 'shuangxiong' },
+  TIAOXIN: { cards: [0, 0], targets: 1, label: '挑衅', hint: '选择一名攻击范围内含有你的其他角色：其需对你使用一张【杀】，否则你弃置其一张牌', targetFilter: 'tiaoxin' },
   LUANJI: { cards: [2, 2], targets: 0, label: '乱击', hint: '选择 2 张花色相同的手牌，当【万箭齐发】使用（打向所有其他角色）', filter: 'luanji' },
   DIMENG: { cards: [0, 0], targets: 2, label: '缔盟', hint: '选择两名其他角色，弃 X 张手牌（X 为两人手牌数之差），令两人交换手牌' },
   JIXI: { cards: [0, 0], targets: 0, label: '急袭', hint: '选择一张【田】当【顺手牵羊】使用' },
@@ -2705,7 +2719,7 @@ const SKILL_RULES = {
   LONGHUN: { cards: [1, 1],  targets: 'suit', label: '龙魂', hint: '选 1 张牌：红桃当【桃】（不用选目标）、方块当火【杀】（选 1 个目标）；梅花当【闪】、黑桃当【无懈可击】只能在响应时打出', filter: 'longhun' }
 }
 /** 每回合只能发动一次的技能 */
-const ONE_SHOT_SKILLS = ['RENDE', 'ZHIENG', 'LIJIAN', 'JIEYIN', 'GONGXIN', 'QINGNANG', 'FANJIAN', 'LVXIN', 'LIMU', 'QIANGXI', 'XIONGLUAN', 'QIMOU', 'QUHU', 'TIANYI', 'LUANWU', 'DIMENG']
+const ONE_SHOT_SKILLS = ['RENDE', 'ZHIENG', 'LIJIAN', 'JIEYIN', 'GONGXIN', 'QINGNANG', 'FANJIAN', 'LVXIN', 'LIMU', 'QIANGXI', 'XIONGLUAN', 'QIMOU', 'QUHU', 'TIANYI', 'LUANWU', 'DIMENG', 'TIAOXIN']
 
 const me = computed(() => state.value?.players.find((p) => p.you) || null)
 const candidates = computed(() => me.value?.candidates || [])
@@ -3577,7 +3591,7 @@ const lierenRevealedText = computed(() => {
 
 async function confirmLieren() {
   if (!lierenCard.value) return
-  await guard(() => lieren(roomId, { playerId, cardId: lierenCard.value.id }))
+  await guard(() => lieren(roomId, { playerId, cardId: lierenCard.value }))
   lierenCard.value = null
 }
 
@@ -3608,7 +3622,7 @@ const pindianOppName = computed(() => seatName(pending.value?.sourceSeat))
 async function confirmPindian() {
   if (!pindianCard.value) return
   const fn = isQuhuRespMode.value ? quhuResp : tianyiResp
-  await guard(() => fn(roomId, { playerId, cardId: pindianCard.value.id }))
+  await guard(() => fn(roomId, { playerId, cardId: pindianCard.value }))
   pindianCard.value = null
 }
 
@@ -3650,6 +3664,13 @@ const isShuangxiongMode = computed(
 )
 async function chooseShuangxiong(active) {
   await guard(() => shuangxiong(roomId, { playerId, active }))
+}
+
+const isZhijiMode = computed(
+  () => !!pending.value && pending.value.yours && pending.value.type === 'ZHIJI'
+)
+async function chooseZhiji(option) {
+  await guard(() => zhiji(roomId, { playerId, option }))
 }
 
 const isBengkuiMode = computed(
@@ -4042,7 +4063,7 @@ async function confirmGuhuo() {
   if (!guhuoReady.value) return
   await guard(() => guhuo(roomId, {
     playerId,
-    cardId: guhuoCard.value.id,
+    cardId: guhuoCard.value,
     declaredType: guhuoType.value,
     questionSeat: guhuoQuestioner.value,
     targets: [...guhuoTargets.value]
@@ -4080,7 +4101,7 @@ async function confirmLianhuan(asTieSuo) {
   await guard(() => useSkill(roomId, {
     playerId,
     skill: 'LIANHUAN',
-    cardIds: [lianhuanCard.value.id],
+    cardIds: [lianhuanCard.value],
     targets: asTieSuo ? [...lianhuanTargets.value] : []
   }))
   cancelLianhuan()
@@ -4107,6 +4128,7 @@ const isStarMode = computed(
     || isGuhuoAskMode.value || isPindianRespMode.value || isQuhuDamageMode.value
     || isJiemingMode.value || isNieyuMode.value
     || isShuangxiongMode.value || isBengkuiMode.value || isBaonueMode.value
+    || isZhijiMode.value
     || isXingshangMode.value || isFangzhuMode.value || isSongweiMode.value
     || isYinghunMode.value || isZaiqiMode.value || isJianduMode.value || isLuanwuMode.value
 )
@@ -4134,7 +4156,7 @@ const starFor = (id) => (me.value?.stars || []).find((c) => c.id === id)
 // 技能面板类询问（天香 / 流离 / 观星 / 鬼道…）一律不进这里，避免误调 /respond。
 const RESPOND_TYPES = [
   'SHAN', 'SHA_RESP', 'SHAN_RESP', 'JUEDOU', 'TAO', 'NULLIFY', 'JIEDA', 'LONGDAO', 'GUANSHI',
-  'HUOGONG_SHOW', 'HUOGONG_DISCARD'
+  'HUOGONG_SHOW', 'HUOGONG_DISCARD', 'TIAOXIN'
 ]
 const isRespondMode = computed(
   () => !!pending.value && pending.value.yours && RESPOND_TYPES.includes(pending.value.type)
@@ -4145,7 +4167,8 @@ const isDiscardMode = computed(
 const RESPOND_HINTS = {
   HUOGONG_SHOW: '请选择要展示的手牌（手牌高亮）',
   HUOGONG_DISCARD: '可弃一张同花色手牌造成 1 点火焰伤害',
-  JIEDA: '请对被指定的角色使用一张【杀】（手牌高亮）；装备了朱雀羽扇可先点「火杀」再出普通杀；不出杀就点「放弃」，把武器交给对方'
+  JIEDA: '请对被指定的角色使用一张【杀】（手牌高亮）；装备了朱雀羽扇可先点「火杀」再出普通杀；不出杀就点「放弃」，把武器交给对方',
+  TIAOXIN: '请对姜维使用一张【杀】（手牌高亮）；不出杀就点「放弃」，姜维会弃置你的一张牌'
 }
 const respondHint = computed(() => {
   const t = pending.value && pending.value.type
@@ -4316,6 +4339,10 @@ function skillSeatBlock(r, p) {
   if (r.targetFilter === 'attackRange') {
     return !p.inAttackRange;
   }
+  // 挑衅：目标的攻击范围内必须含有自己
+  if (r.targetFilter === 'tiaoxin') {
+    return !p.tiaoxinInRange;
+  }
   // 驱虎：只能选体力值大于自己的角色
   if (r.targetFilter === 'higherHp') {
     return (p.hp ?? 0) <= (me.value?.hp ?? 0);
@@ -4340,6 +4367,7 @@ const canUseSkill = computed(() => {
     : mySkill.value === 'QIMOU' ? me.value?.qimouUsed
     : mySkill.value === 'QUHU' ? me.value?.quhuUsed
     : mySkill.value === 'TIANYI' ? me.value?.tianyiUsed
+    : mySkill.value === 'TIAOXIN' ? me.value?.tiaoxinUsed
     : mySkill.value === 'DIMENG' ? me.value?.dimengUsed
     : me.value?.skillUsed
   return !used

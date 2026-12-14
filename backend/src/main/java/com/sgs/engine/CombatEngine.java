@@ -725,6 +725,11 @@ final class CombatEngine {
             return;
         }
 
+        // 一次救援后若仍未脱离濒死，濒死角色应重新获得自救机会。
+        // 否则其座位已从队列弹出，即使手里还有【桃】/【酒】也会直接被判死亡。
+        if (played != null && pd.getNeed() > 0 && !pd.getQueue().contains(dying.getSeat())) {
+            pd.getQueue().add(0, dying.getSeat());
+        }
         if (!askNextPeach(g, pd, dying)) {
             g.setPending(null);
             killPlayer(g, dying, g.playerAt(pd.getSourceSeat()));

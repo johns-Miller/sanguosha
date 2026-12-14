@@ -100,6 +100,8 @@ export const tianyiResp = (roomId, data) => http.post(`/game/rooms/${roomId}/tia
 export const shuangxiong = (roomId, data) => http.post(`/game/rooms/${roomId}/shuangxiong`, data)
 export const bengkui = (roomId, data) => http.post(`/game/rooms/${roomId}/bengkui`, data)
 export const baonue = (roomId, data) => http.post(`/game/rooms/${roomId}/baonue`, data)
+/** 姜维【志继】 */
+export const zhiji = (roomId, data) => http.post(`/game/rooms/${roomId}/zhiji`, data)
 /** 曹丕【行殇】【放逐】【颂威】 */
 export const xingshang = (roomId, data) => http.post(`/game/rooms/${roomId}/xingshang`, data)
 export const fangzhu = (roomId, data) => http.post(`/game/rooms/${roomId}/fangzhu`, data)

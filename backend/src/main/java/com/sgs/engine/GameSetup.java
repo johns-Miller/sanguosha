@@ -184,6 +184,8 @@ final class GameSetup {
             p.setSkill(null);
             p.setSkills(new ArrayList<>());
             p.setSkillUsed(false);
+            p.setTiaoxinUsed(false);
+            p.setZhijiUsed(false);
             p.getCandidates().clear();
             p.getCandidatesOld().clear();
             if (free) {

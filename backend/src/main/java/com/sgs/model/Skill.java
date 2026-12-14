@@ -281,6 +281,14 @@ public enum Skill {
     BAONUE("暴虐", "董卓", Kind.PASSIVE,
             "主公技，每当其他群势力角色造成伤害后，其可以进行判定，若结果为黑桃，你回复1点体力"),
 
+    // ---- 姜维 ----
+    TIAOXIN("挑衅", "姜维", Kind.ACTIVE,
+            "出牌阶段限一次：你可以选择一名攻击范围内含有你的其他角色，"
+                    + "该角色需对你使用一张【杀】，否则你弃置其一张牌"),
+    ZHIJI("志继", "姜维", Kind.PASSIVE,
+            "觉醒技，准备阶段开始时，若你没有手牌，你选择一项：1.回复1点体力；2.摸两张牌。"
+                    + "然后你减1点体力上限，获得「观星」"),
+
     // ---- 袁绍 / 徐晃 / 曹丕 ----
     LUANJI("乱击", "袁绍", Kind.CONVERT,
             "你可以将两张花色相同的手牌当【万箭齐发】使用"),
@@ -377,7 +385,7 @@ public enum Skill {
         return switch (this) {
             case RENDE, WUSHENG, WUSHEN, GUOSE, LONGDAN, KUANGFENG, JIEYIN, GONGXIN,
                  QINGNANG, FANJIAN, LVXIN, HUOJI, PINGXIANG, QIANGXI, XIONGLUAN,
-                 QUHU, TIANYI, SHUANGXIONG, DUANLIANG, JIXI -> 1;
+                 QUHU, TIANYI, SHUANGXIONG, DUANLIANG, JIXI, TIAOXIN -> 1;
             case LIJIAN, LIANHUAN, DIMENG -> 2;
             // 大雾目标数由消耗的星数决定，前端单独处理
             case DAWU -> 99;

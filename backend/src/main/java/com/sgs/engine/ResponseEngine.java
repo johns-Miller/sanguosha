@@ -238,6 +238,14 @@ final class ResponseEngine {
                 g.touch();
                 return;
             }
+            case TIAOXIN -> {
+                if (played != null) {
+                    JiangWeiSkills.afterTiaoxinSha(g, pd, played);
+                } else {
+                    JiangWeiSkills.declineTiaoxin(g, pd);
+                }
+                return;
+            }
             case SHAN -> {
                 if (played != null) {
                     playFromHand(g, p, played);
@@ -422,7 +430,7 @@ final class ResponseEngine {
                     XIONGMU_START, XIONGMU_PUT, JIUFA_START, JIUFA_PICK,
                     SHENSU, SHENSU_TARGET, JUSHOU, JUSHOU_CHOICE, JIEWEI,
                     DUANMAI, FENJI, CONGJIAN, KUANGGU,
-                    SHUANGXIONG, BENGKUI, BAONUE, FEIYANG,
+                    SHUANGXIONG, BENGKUI, BAONUE, FEIYANG, ZHIJI,
                     HAOSHI, QIAOBIAN, QIAOBIAN_TAKE, QIAOBIAN_MOVE, TUNTIAN,
                     YINGHUN, ZAIQI, JIANDU, LUANWU -> true;
             default -> false;
@@ -480,6 +488,7 @@ final class ResponseEngine {
             case BENGKUI -> GameEngine.bengkui(g, seat, 1);
             case BAONUE -> GameEngine.baonue(g, seat, false);
             case FEIYANG -> GameEngine.feiyang(g, seat, null, List.of());
+            case ZHIJI -> GameEngine.zhiji(g, seat, 2);
             case HAOSHI -> GameEngine.haoshi(g, seat, false);
             case QIAOBIAN -> GameEngine.qiaobian(g, seat, List.of());
             case QIAOBIAN_TAKE -> GameEngine.qiaobianTake(g, seat, List.of());
@@ -526,6 +535,7 @@ final class ResponseEngine {
             case BENGKUI -> "这是【崩坏】询问：请在面板里选择「失去 1 点体力」或「减 1 点体力上限」";
             case BAONUE -> "这是【暴虐】询问：请在面板里点「判定」或「放弃」";
             case FEIYANG -> "这是斗地主【飞扬】询问：请在面板里选两张手牌后点「发动」，或点「放弃」";
+            case ZHIJI -> "这是【志继】觉醒询问：请在面板里选择「回复1点体力」或「摸两张牌」";
             case HAOSHI -> "这是【好施】询问：请在面板里点「多摸两张」或「正常摸牌」";
             case HAOSHI_GIVE -> "这是【好施】交牌询问：请选择指定张数的手牌并选择手牌最少的角色";
             case DIMENG -> "这是【缔盟】询问：请选择指定张数的手牌弃置后交换两名角色的手牌";

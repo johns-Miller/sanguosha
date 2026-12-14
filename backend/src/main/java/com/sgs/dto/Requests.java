@@ -579,6 +579,13 @@ public class Requests {
         private Boolean active;
     }
 
+    /** 姜维【志继】：option=1 回复1点体力，option=2 摸两张牌 */
+    @Data
+    public static class Zhiji {
+        private String playerId;
+        private Integer option;
+    }
+
     /** 曹丕【行殇】：是否获得阵亡角色的所有牌 */
     @Data
     public static class Xingshang {

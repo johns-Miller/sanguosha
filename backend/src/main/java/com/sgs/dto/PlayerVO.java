@@ -133,6 +133,9 @@ public class PlayerVO {
     private boolean shuangxiongActive;
     private boolean shuangxiongRed;
     private boolean shuangxiongUsed;
+    private boolean tiaoxinUsed;
+    /** 姜维【挑衅】用：该角色的攻击范围内是否含有当前视角玩家 */
+    private boolean tiaoxinInRange;
     private int distance = -1;
     private boolean inAttackRange;
 }

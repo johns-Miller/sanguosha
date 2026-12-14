@@ -34,7 +34,7 @@ public final class RobotBrain {
             SHENSU, SHENSU_TARGET, JUSHOU, JUSHOU_CHOICE, JIEWEI, POJUN,
             DUANMAI, FENJI, CONGJIAN, KUANGGU, QIMOU, SURRENDER,
             GUHUO_ASK, QUHU_RESP, QUHU_DAMAGE, JIEMING, NIEYU, TIANYI_RESP,
-            SHUANGXIONG, BENGKUI, BAONUE, FEIYANG,
+            SHUANGXIONG, BENGKUI, BAONUE, FEIYANG, ZHIJI,
             YINGHUN, ZAIQI, JIANDU, LUANWU, XINGSHANG, FANGZHU, SONGWEI,
             HAOSHI, HAOSHI_GIVE, DIMENG, QIAOBIAN, QIAOBIAN_TAKE, QIAOBIAN_MOVE,
             TUNTIAN, JIXI,
@@ -196,6 +196,8 @@ public final class RobotBrain {
                 // 飞扬：cardId = 要跳过的判定牌，cardIds = 弃置的 2 张手牌（都为空表示放弃）
                 case FEIYANG -> GameEngine.feiyang(g, seat, cardId,
                         cardIds == null ? List.of() : cardIds);
+                case ZHIJI -> GameEngine.zhiji(g, seat,
+                        targets == null || targets.isEmpty() ? 2 : targets.get(0));
                 // 英魂：targets = [mode, 目标座位]，空表示不发动
                 case YINGHUN -> GameEngine.yinghun(g, seat,
                         targets != null && targets.size() >= 2,
@@ -423,6 +425,12 @@ public final class RobotBrain {
     private static Move baonue(Player p, boolean active) {
         return new Move(Move.Kind.BAONUE, p.getSeat(), p.getPlayerId(), null, null,
                 null, null, List.of(active ? 1 : 0));
+    }
+
+    /** 姜维【志继】：1=回复体力，2=摸两张牌 */
+    private static Move zhiji(Player p, int option) {
+        return new Move(Move.Kind.ZHIJI, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, List.of(option));
     }
 
     private static Move haoshi(Player p, boolean active) {
@@ -1274,6 +1282,9 @@ public final class RobotBrain {
             if (pd.getType() == Pending.Type.BAONUE) {
                 return baonue(who, true);
             }
+            if (pd.getType() == Pending.Type.ZHIJI) {
+                return zhiji(who, who.isWounded() ? 1 : 2);
+            }
             if (pd.getType() == Pending.Type.FEIYANG) {
                 // 判定区有闪电 / 多张延时锦囊、且手牌宽裕时才发动；弃最便宜的两张
                 boolean lightning = who.getJudges().stream().anyMatch(c ->
@@ -1614,6 +1625,9 @@ public final class RobotBrain {
             if (pd.getType() == Pending.Type.BAONUE) {
                 return baonue(who, true);
             }
+            if (pd.getType() == Pending.Type.ZHIJI) {
+                return zhiji(who, who.isWounded() ? 1 : 2);
+            }
             if (pd.getType() == Pending.Type.FEIYANG) {
                 return feiyang(who, null, List.of());
             }
@@ -1723,6 +1737,16 @@ public final class RobotBrain {
                     return skill(p, "DIMENG", List.of(enemy.getSeat(), ally.getSeat()));
                 }
             }
+        }
+        // 挑衅：优先挑攻击范围内有牌的敌人，逼其出【杀】或弃牌
+        if (p.hasSkill(Skill.TIAOXIN) && !p.isTiaoxinUsed()) {
+            Player tt = read.enemiesOf(g, p).stream()
+                    .filter(t -> t.isAlive() && EngineUtils.inAttackRange(g, t, p)
+                            && (!t.getHand().isEmpty() || !t.getAllEquips().isEmpty()
+                            || !t.getJudges().isEmpty()))
+                    .min(Comparator.comparingInt(t -> t.getHp()))
+                    .orElse(null);
+            if (tt != null) return skill(p, "TIAOXIN", List.of(tt.getSeat()));
         }
         // 苦肉：体力 ≥3、手里没【桃】且缺【杀】（或手牌很少）时压 1 点血摸两张，
         // 最多把自己压到 2 点体力，不会把自己压进濒死；手里捏着【桃】时不苦肉，避免摸完再吃桃来回折腾
@@ -2292,6 +2316,10 @@ public final class RobotBrain {
                 Player victim = pd.getTargetSeat() >= 0 ? g.playerAt(pd.getTargetSeat()) : null;
                 boolean victimIsEnemy = victim != null && read.isEnemy(g, victim);
                 if (victimIsEnemy && !options.isEmpty()) return respond(p, options.get(0));
+                return respond(p, null);
+            }
+            case TIAOXIN -> {
+                if (!options.isEmpty()) return respond(p, options.get(0));
                 return respond(p, null);
             }
             case POJUN -> {

@@ -53,6 +53,7 @@ public final class GeneralInfo {
         putTitle("王佐之才", "荀彧");
         putTitle("凤雏", "庞统");
         putTitle("笃烈之士", "太史慈");
+        putTitle("幼麟", "姜维");
         putTitle("虎狼兄弟", "颜良文丑", "颜良&文丑");
         putTitle("魔王", "董卓");
         putTitle("仲谋之辅", "鲁肃");
@@ -141,6 +142,7 @@ public final class GeneralInfo {
         HP.put("荀彧", 3);
         HP.put("庞统", 3);
         HP.put("太史慈", 4);
+        HP.put("姜维", 4);
         HP.put("颜良文丑", 4);
         HP.put("董卓", 8);
         HP.put("鲁肃", 3);
@@ -162,7 +164,8 @@ public final class GeneralInfo {
     static {
         // 蜀
         for (String n : new String[]{"刘备", "关羽", "张飞", "赵云", "马超", "黄月英", "诸葛亮",
-                "魏延", "界·魏延", "界魏延", "祝融", "黄忠", "卧龙诸葛", "卧龙·诸葛亮", "庞统", "孟获"}) {
+                "魏延", "界·魏延", "界魏延", "祝融", "黄忠", "卧龙诸葛", "卧龙·诸葛亮", "庞统", "孟获",
+                "姜维"}) {
             KINGDOM.put(n, "蜀");
         }
         // 魏

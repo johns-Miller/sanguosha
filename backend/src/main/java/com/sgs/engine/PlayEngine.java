@@ -938,6 +938,7 @@ final class PlayEngine {
             case TIANYI -> doTianyi(g, p, cardIds, targets);
             case JIUCHI -> RebelSkills.jiuchi(g, p, cardIds, targets);
             case SHUANGXIONG -> RebelSkills.shuangxiong(g, p, cardIds, targets);
+            case TIAOXIN -> JiangWeiSkills.tiaoxin(g, p, targets);
             case LIANHUAN -> FourGeneralsSkills.lianhuan(g, p, cardIds, targets);
             case LUANJI -> ThreeGeneralsSkills.luanji(g, p, cardIds, targets);
             case DUANLIANG -> ThreeGeneralsSkills.duanliang(g, p, cardIds, targets);
@@ -2448,13 +2449,20 @@ final class PlayEngine {
             g.touch();
             return;
         }
-        settleGuohe(g, p, target, taken, steal, fromHand);
+        String action = pd.getPrompt() != null && pd.getPrompt().startsWith("【挑衅】")
+                ? "挑衅" : "过河拆桥";
+        settleGuohe(g, p, target, taken, steal, fromHand, action);
         g.touch();
     }
 
     /** 拿走 / 弃置一张牌的收尾（顺手牵羊进使用者手牌，过河拆桥进弃牌堆） */
     static void settleGuohe(Game g, Player p, Player target, Card taken, boolean steal,
                             boolean fromHand) {
+        settleGuohe(g, p, target, taken, steal, fromHand, "过河拆桥");
+    }
+
+    static void settleGuohe(Game g, Player p, Player target, Card taken, boolean steal,
+                            boolean fromHand, String action) {
         if (taken == null) {
             g.log("但对方没有可拿的牌");
             return;
@@ -2469,7 +2477,7 @@ final class PlayEngine {
             g.log("顺手牵羊：获得【" + target.getName() + "】的 " + taken.getType().getCn());
         } else {
             toDiscard(g, taken);
-            g.log("过河拆桥：弃置【" + target.getName() + "】的 "
+            g.log(action + "：弃置【" + target.getName() + "】的 "
                     + taken.getType().getCn() + "（" + taken.getLabel() + "）");
         }
     }

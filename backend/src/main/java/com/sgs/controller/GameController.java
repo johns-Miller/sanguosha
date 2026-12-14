@@ -698,6 +698,14 @@ public class GameController {
         return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
     }
 
+    /** 姜维【志继】：回复体力或摸牌，然后减体力上限并获得观星 */
+    @PostMapping("/rooms/{roomId}/zhiji")
+    public ApiResult<GameStateVO> zhiji(@PathVariable String roomId,
+                                        @RequestBody Requests.Zhiji req) {
+        roomService.zhiji(roomId, req.getPlayerId(), req.getOption());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
     /** 曹丕【行殇】：是否获得阵亡角色的所有牌 */
     @PostMapping("/rooms/{roomId}/xingshang")
     public ApiResult<GameStateVO> xingshang(@PathVariable String roomId,

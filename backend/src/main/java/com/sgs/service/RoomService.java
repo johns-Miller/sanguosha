@@ -957,6 +957,15 @@ public class RoomService {
         }
     }
 
+    /** 姜维【志继】：选择回复体力或摸牌，然后减体力上限并获得观星 */
+    public void zhiji(String roomId, String playerId, Integer option) {
+        if (option == null) throw new IllegalArgumentException("【志继】请选择一项");
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.zhiji(g, seatOf(g, playerId), option);
+        }
+    }
+
     /** 曹丕【行殇】：是否获得阵亡角色的所有牌 */
     public void xingshang(String roomId, String playerId, boolean active) {
         Game g = mustGet(roomId);
@@ -1282,6 +1291,9 @@ public class RoomService {
             pv.setShuangxiongActive(p.isShuangxiongActive());
             pv.setShuangxiongRed(p.isShuangxiongRed());
             pv.setShuangxiongUsed(p.isShuangxiongUsed());
+            pv.setTiaoxinUsed(p.isTiaoxinUsed());
+            pv.setTiaoxinInRange(me != null && me.isAlive() && p.isAlive()
+                    && GameEngine.inAttackRange(g, p, me));
             // 奇谋的距离/出杀加成只在发动当回合、且仍是自己回合时生效
             pv.setQimouX(p.getQimouRound() == g.getRound() && g.getCurrent() == p.getSeat()
                     ? p.getQimouX() : 0);

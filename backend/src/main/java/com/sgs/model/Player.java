@@ -227,6 +227,12 @@ public class Player {
     /** 斗地主地主【飞扬】：本回合是否已经询问过 */
     private boolean feiyangAsked = false;
 
+    // ---- 姜维 ----
+    /** 姜维【挑衅】：本出牌阶段是否已发动 */
+    private boolean tiaoxinUsed = false;
+    /** 姜维【志继】：觉醒技是否已发动（整局永久） */
+    private boolean zhijiUsed = false;
+
     // ---- 孙坚 / 孟获 / 庞德 / 贾诩 ----
     /** 贾诩【乱武】：限定技是否已发动 */
     private boolean luanwuUsed = false;
