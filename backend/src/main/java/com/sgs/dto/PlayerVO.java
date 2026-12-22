@@ -136,6 +136,49 @@ public class PlayerVO {
     private boolean tiaoxinUsed;
     /** 姜维【挑衅】用：该角色的攻击范围内是否含有当前视角玩家 */
     private boolean tiaoxinInRange;
+    /** 刘禅【放权】：本回合是否已跳过出牌阶段 */
+    private boolean fangquanSkipped;
+    /** 刘禅【若愚】：觉醒技是否已发动 */
+    private boolean ruoyuUsed;
+    /** 孙策【魂姿】：觉醒技是否已发动 */
+    private boolean hunziUsed;
+    /** 制霸：该吴势力角色本出牌阶段是否已发动 */
+    private boolean zhibaaUsed;
+    /** 势邓艾【屯田】：蓄力点 / 上限 */
+    private int shiCharge;
+    private int shiChargeMax;
+    /** 势邓艾【屯田】：本出牌阶段是否已发动 */
+    private boolean shiTuntianUsed;
+    /** 左慈【化身】：化身牌数量（人人可见） */
+    private int huashenCount;
+    /** 左慈【化身】：当前亮出的化身牌（人人可见） */
+    private String huashenRevealed;
+    /** 左慈【化身】：当前获得的技能名（人人可见） */
+    private String huashenSkill;
+    /** 左慈【化身】：自己的全部化身牌（仅本人可见） */
+    private List<String> huashenCards = new ArrayList<>();
+    /** 严颜【拒战】：true=阳，false=阴 */
+    private boolean juzhanYang;
+    /** 神·张角【异兆】：「黄」标记数量 */
+    private int huangMarks;
+    /** 族荀采【烈誓】：本出牌阶段是否已发动 */
+    private boolean lieshiUsed;
+    /** 族荀采【蹈节】：本回合是否已触发 */
+    private boolean daojieUsed;
+    /** 族钟琰【观骨】：本出牌阶段是否已发动 / 当前阴阳 / 上次观看牌数 */
+    private boolean guanguUsed;
+    private boolean guanguYang;
+    private int guanguViewed;
+    /** 族钟琰【啸咏】展示：本回合已使用过的牌名字数集合；仅在该玩家自己的回合下发，其他时刻为空 */
+    private List<Integer> usedNameLengths = new ArrayList<>();
+    /** 族钟琰【保族】：限定技是否已发动 */
+    private boolean baozuUsed;
+    /** 族荀淑【神君】：已标记数量 / 标记牌名 */
+    private int shenjunCount;
+    private List<String> shenjunNames = new ArrayList<>();
+    private boolean shenjunUsed;
+    /** 族王淩【驳龙】：本出牌阶段是否已发动 */
+    private boolean bolongUsed;
     private int distance = -1;
     private boolean inAttackRange;
 }

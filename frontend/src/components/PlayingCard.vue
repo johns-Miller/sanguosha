@@ -15,8 +15,12 @@
       back: back
     }"
     :title="card.desc"
-    @click="$emit('click', card)"
+    @click="onClick"
     @dblclick="$emit('dblclick', card)"
+    @touchstart="onTouchStart"
+    @touchmove="onTouchMove"
+    @touchend="onTouchEnd"
+    @touchcancel="onTouchEnd"
   >
     <template v-if="!back">
       <div class="corner">
@@ -49,11 +53,37 @@ const props = defineProps({
   /** 木牛流马下的粮：加一条「粮」飘带，区别于真正的手牌 */
   liang: Boolean
 })
-defineEmits(['click', 'dblclick'])
+const emit = defineEmits(['click', 'dblclick', 'detail'])
 
 /** 花色用文字展示，不用 ♠♥♣♦ 符号 */
 const SUIT_CN = { '♠': '黑桃', '♥': '红桃', '♣': '梅花', '♦': '方块' }
 const suitCn = computed(() => props.card?.suitCn || SUIT_CN[props.card?.suit] || '')
+
+/* 长按查看卡牌详情（桌面悬停 title 的触屏等价交互）：
+   与 点击(选牌) / 双击(出牌) 不冲突——长按只弹详情，并吞掉紧随的那次点击。 */
+let pressTimer = null
+let longPressed = false
+function onTouchStart() {
+  longPressed = false
+  clearTimeout(pressTimer)
+  pressTimer = setTimeout(() => {
+    longPressed = true
+    emit('detail', props.card)
+  }, 500)
+}
+function onTouchMove() {
+  clearTimeout(pressTimer)
+}
+function onTouchEnd() {
+  clearTimeout(pressTimer)
+}
+function onClick() {
+  if (longPressed) {
+    longPressed = false
+    return
+  }
+  emit('click', props.card)
+}
 </script>
 
 <style scoped>
@@ -69,6 +99,8 @@ const suitCn = computed(() => props.card?.suitCn || SUIT_CN[props.card?.suit] ||
   cursor: pointer;
   transition: transform 0.12s ease, box-shadow 0.12s ease;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   flex: 0 0 auto;
 }
 

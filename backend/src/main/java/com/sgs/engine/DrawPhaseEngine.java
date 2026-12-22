@@ -444,6 +444,7 @@ public static void qixingInit(Game g, int seat, List<Integer> cardIds) {
         while (g.getDeck().size() < n && !g.getDiscard().isEmpty()) {
             g.setDeck(new ArrayList<>(g.getDiscard()));
             CardLibrary.shuffle(g.getDeck());
+            g.setDeckShuffledThisTurn(true);
             g.getDiscard().clear();
             g.log("牌堆已空，弃牌堆洗回牌堆");
         }

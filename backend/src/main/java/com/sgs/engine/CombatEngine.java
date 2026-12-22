@@ -52,9 +52,26 @@ final class CombatEngine {
         List<Player> dying = new ArrayList<>();
         damageInternal(g, target, amount, source, allowTransfer, element, ignoreArmor,
                 cause, true, dying);
+        ZuXunShuSkills.checkBalong(g);
         settleDying(g, dying, source);
         yijiSettle(g);
         SkillEngine.kuangguSettle(g);
+        // 左慈【新生】：伤害结算完，若无其他待响应则询问是否扩充化身牌堆
+        HuaShenSkills.xinshengSettle(g);
+    }
+
+    /** 【三首】已经询问过，按原参数继续结算伤害 */
+    static void damageNoSanshao(Game g, Player target, int amount, Player source,
+                                boolean allowTransfer, String element, boolean ignoreArmor,
+                                Card cause) {
+        List<Player> dying = new ArrayList<>();
+        damageInternal(g, target, amount, source, allowTransfer, element, ignoreArmor,
+                cause, true, dying, false);
+        ZuXunShuSkills.checkBalong(g);
+        settleDying(g, dying, source);
+        yijiSettle(g);
+        SkillEngine.kuangguSettle(g);
+        HuaShenSkills.xinshengSettle(g);
     }
 
     /**
@@ -64,6 +81,15 @@ final class CombatEngine {
     static void damageInternal(Game g, Player target, int amount, Player source,
                                        boolean allowTransfer, String element, boolean ignoreArmor,
                                        Card cause, boolean canSpread, List<Player> dying) {
+        damageInternal(g, target, amount, source, allowTransfer, element, ignoreArmor,
+                cause, canSpread, dying, true);
+    }
+
+    /** 已经通过【三首】询问后再次进入伤害，避免递归重复询问 */
+    static void damageInternal(Game g, Player target, int amount, Player source,
+                               boolean allowTransfer, String element, boolean ignoreArmor,
+                               Card cause, boolean canSpread, List<Player> dying,
+                               boolean checkSanshao) {
         if (target == null || !target.isAlive()) return;
         final int baseAmount = amount;
 
@@ -71,6 +97,12 @@ final class CombatEngine {
         if (target.isNonThunderImmune() && !"雷".equals(element)) {
             g.log("【大雾】" + target.getName() + " 受到的非雷电伤害被防止");
             g.touch();
+            return;
+        }
+
+        // 神·张角【三首】：受到伤害时可以亮出牌堆顶三张牌尝试防止
+        if (checkSanshao && ZhangJiaoGodSkills.maybeSanshao(g, target, amount, source,
+                allowTransfer, element, ignoreArmor, cause)) {
             return;
         }
 
@@ -214,6 +246,8 @@ final class CombatEngine {
         if (amount > 0 && target.hasSkill(Skill.FANGZHU)) {
             ThreeGeneralsSkills.queueFangzhu(g, target);
         }
+        // 左慈【新生】：每受到 1 点伤害后排队一次
+        if (amount > 0) HuaShenSkills.queueXinsheng(g, target, amount);
         if (target.hasSkill(Skill.WUHUN) && source != null && source != target
                 && source.isAlive()) {
             source.setNightmareMarks(source.getNightmareMarks() + 1);
@@ -551,10 +585,16 @@ final class CombatEngine {
     /** 当前是否正在处理某个角色的濒死（求桃，或庞统【涅槃】询问） */
     static boolean isDyingPending(Pending pd) {
         return pd != null && (pd.getType() == Pending.Type.TAO
-                || pd.getType() == Pending.Type.NIEYU);
+                || pd.getType() == Pending.Type.NIEYU
+                || pd.getType() == Pending.Type.BAOZU
+                || pd.getType() == Pending.Type.FARMER_REWARD);
     }
 
     static void enterDying(Game g, Player p, Player killer) {
+        // 族钟琰【保族】：同族角色濒死时先询问
+        if (ZuZhongYanSkills.maybeBaozu(g, p, killer)) return;
+        // 族荀采【还阴】：进入濒死时先将手牌摸至四张
+        ZuXunCaiSkills.onEnterDying(g, p);
         // 庞统【涅槃】：限定技，濒死时先询问是否发动
         if (p.hasSkill(Skill.NIEYU) && !p.isNieyuUsed()) {
             Pending pd = new Pending();
@@ -697,7 +737,7 @@ final class CombatEngine {
             boolean jiuyuan = !isJiu && dying.hasSkill(Skill.JIUYUAN)
                     && dying.getRole() == Role.LORD
                     && p.getSeat() != dying.getSeat()
-                    && "吴".equals(GeneralInfo.kingdomOf(p.getGeneral()));
+                    && "吴".equals(GeneralInfo.kingdomOf(p));
             int heal = jiuyuan ? 2 : 1;
             if (jiuyuan) {
                 g.log("【救援】" + p.getName() + " 为吴势力角色，此【桃】对【" + dying.getName()
@@ -785,7 +825,62 @@ final class CombatEngine {
         }
 
         if (checkWin(g)) return;
+        // 斗地主：一名农民阵亡后，另一名存活农民选择摸两张牌或回复 1 点体力
+        if (maybeFarmerReward(g, dead)) return;
         if (dead.getSeat() == g.getCurrent()) nextTurn(g);
+        g.touch();
+    }
+
+    /** 斗地主农民阵亡奖励；返回 true 表示已挂起询问。 */
+    private static boolean maybeFarmerReward(Game g, Player dead) {
+        if (g == null || !g.isDouDizhu() || dead == null || dead.getRole() != Role.FARMER) {
+            return false;
+        }
+        Player mate = g.getPlayers().stream()
+                .filter(p -> p != null && p.isAlive() && p.getHp() > 0
+                        && p.getRole() == Role.FARMER && p.getSeat() != dead.getSeat())
+                .findFirst().orElse(null);
+        if (mate == null) return false;
+        Pending pd = new Pending();
+        pd.setType(Pending.Type.FARMER_REWARD);
+        pd.setSeat(mate.getSeat());
+        pd.setSourceSeat(dead.getSeat());
+        pd.setTargetSeat(dead.getSeat());
+        pd.setOptions(List.of(0, 1));
+        pd.setPrompt("【斗地主】农民【" + dead.getName() + "】阵亡，请选择奖励：摸两张牌，或回复 1 点体力");
+        g.setPending(pd);
+        g.log("【斗地主】农民【" + dead.getName() + "】阵亡，【" + mate.getName()
+                + "】选择摸两张牌或回复 1 点体力");
+        g.touch();
+        return true;
+    }
+
+    /** 回答斗地主农民阵亡奖励。 */
+    static void farmerReward(Game g, int seat, boolean draw) {
+        Pending pd = g == null ? null : g.getPending();
+        if (pd == null || pd.getType() != Pending.Type.FARMER_REWARD || pd.getSeat() != seat) {
+            throw new IllegalArgumentException("当前不是斗地主农民阵亡奖励询问");
+        }
+        Player p = g.playerAt(seat);
+        Player dead = g.playerAt(pd.getSourceSeat());
+        if (p == null || !p.isAlive()) {
+            g.setPending(null);
+            g.touch();
+            return;
+        }
+        g.setPending(null);
+        boolean deadWasCurrent = dead != null && dead.getSeat() == g.getCurrent();
+        if (draw) {
+            drawCards(g, p, 2);
+            g.log("【斗地主】" + p.getName() + " 选择农民阵亡奖励：摸两张牌");
+        } else {
+            int old = p.getHp();
+            p.setHp(Math.min(p.getMaxHp(), p.getHp() + 1));
+            g.log("【斗地主】" + p.getName() + " 选择农民阵亡奖励：回复 1 点体力（"
+                    + old + "→" + p.getHp() + "）");
+        }
+        if (checkWin(g)) return;
+        if (deadWasCurrent) nextTurn(g);
         g.touch();
     }
 

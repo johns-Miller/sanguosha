@@ -69,6 +69,10 @@ final class SkillEngine {
         // 陆逊【连营】：先记录手牌快照，发现「失去最后的手牌」就排队询问
         lianyingCheck(g);
         lianyingSettle(g);
+        // 势邓艾【屯田】：失去非伤害牌获得蓄力点（先于旧邓艾的快照更新）
+        ShiDengAiSkills.checkLoss(g);
+        // 神·张角【异兆】：检测因弃置进入弃牌堆的牌
+        ZhangJiaoGodSkills.checkLoss(g);
         // 邓艾【屯田】：对比上一次快照，检测回合外失去牌
         DengAiSkills.tuntianCheck(g);
         DengAiSkills.tuntianSettle(g);
@@ -97,6 +101,18 @@ final class SkillEngine {
         ThreeGeneralsSkills.xingshangSettle(g);
         // 贾诩【乱武】：上一名角色出完【杀】后，继续询问下一个
         WarlordSkills.settleLuanwu(g);
+        // 左慈【新生】：伤害后排队询问是否扩充化身牌堆
+        HuaShenSkills.xinshengSettle(g);
+        // 族荀采【烈誓】：选项 1 的伤害响应结束后补发另一项询问
+        ZuXunCaiSkills.settleDeferred(g);
+        // 族荀淑【神君】：先把 X 张神君牌逐张当【杀】使用完
+        ZuXunShuSkills.shenjunShaSettle(g);
+        // 族荀淑【神君】：使用神君牌后的响应结束，继续弃牌阶段
+        ZuXunShuSkills.settle(g);
+        // 族荀淑【八龙】：体力首次变化后的锁定技检查
+        ZuXunShuSkills.checkBalong(g);
+        // 神·张角【天劫】：伤害队列结算完后继续
+        ZhangJiaoGodSkills.tianjieSettle(g);
         // 投降：队友减员时刷新表决名单，全票通过后在安全点执行阵营阵亡
         SurrenderEngine.evaluate(g);
         SurrenderEngine.settle(g);
@@ -1223,7 +1239,7 @@ final class SkillEngine {
     /** 当前玩家能否发动【黄天】（群势力、出牌阶段、本回合未发动、手牌有【闪】或【闪电】） */
     static boolean canHuangtian(Game g, Player me) {
         if (me == null || !me.isAlive() || me.isHuangtianUsed()) return false;
-        if (!"群".equals(GeneralInfo.kingdomOf(me.getGeneral()))) return false;
+        if (!"群".equals(GeneralInfo.kingdomOf(me))) return false;
         if (g.getPhase() != Phase.PLAY || g.getCurrent() != me.getSeat()) return false;
         if (g.getPending() != null || g.getNullify() != null) return false;
         Player zj = huangtianTarget(g);
@@ -1250,7 +1266,7 @@ final class SkillEngine {
         Player zj = huangtianTarget(g);
         if (zj == null) throw new IllegalArgumentException("场上没有当主公的【张角】，无法发动【黄天】");
         if (zj.getSeat() == seat) throw new IllegalArgumentException("【黄天】只能由其他群势力角色发动");
-        if (!"群".equals(GeneralInfo.kingdomOf(p.getGeneral()))) {
+        if (!"群".equals(GeneralInfo.kingdomOf(p))) {
             throw new IllegalArgumentException("【黄天】只有群势力角色可以发动");
         }
         if (p.isHuangtianUsed()) throw new IllegalArgumentException("【黄天】本回合已发动过");
@@ -1315,6 +1331,7 @@ final class SkillEngine {
             g.getDeck().addAll(g.getDiscard());
             g.getDiscard().clear();
             CardLibrary.shuffle(g.getDeck());
+            g.setDeckShuffledThisTurn(true);
         }
         return null;
     }

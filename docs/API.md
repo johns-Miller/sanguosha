@@ -28,7 +28,7 @@ POST /api/game/rooms
 | `playerId` | 是 | 前端生成的玩家标识 |
 | `nickname` | 是 | 昵称，同房间内唯一 |
 | `robots` | 否 | **人机对战**：建房时直接补几名电脑玩家（1-4，龙虎斗最多 3，斗地主最多 2）。带此参数时创建者仍是座位 0，电脑依次坐 1..N（昵称「电脑1」…、`playerId` 为 `bot-{roomId}-{i}`），房间跳过等待阶段直接进入选将；不传或传 0 为普通房间 |
-| `generalPool` | 否 | **武将池**：`CLASSIC` 经典（默认，稀有武将按概率混入）/ `STANDARD` 标准（只出普通概率武将，绝无神 / 乐 / 界 / 妖）/ `GODS` 诸神之战（只从 11 名稀有武将里等概率随机）。不传或传错值按经典处理；建好的等待房还能用 `/general-pool` 改 |
+| `generalPool` | 否 | **武将池**：`CLASSIC` 经典（默认，稀有武将按概率混入）/ `STANDARD` 标准（只出普通概率武将，绝无神 / 乐 / 界 / 妖）/ `GODS` 诸神之战（只从 12 名稀有武将里等概率随机）。不传或传错值按经典处理；建好的等待房还能用 `/general-pool` 改 |
 | `mode` | 否 | 对局模式：`DRAGON_TIGER` = **龙虎斗 2v2**（固定 4 人，1/4 号位为龙、2/3 号位为虎，无主公）；`DOU_DIZHU` = **斗地主**（固定 3 人，需登录 + 欢乐豆 ≥ 1000，见「12. 斗地主」）；不传 / 其他值为身份局。自由模式 `freeMode` 可与它同时使用（斗地主不启用） |
 
 响应 `data` 为完整房间状态（见「状态结构」），其中 `rooms[].roomId` 为 6 位房间号。
@@ -124,15 +124,15 @@ POST /api/game/rooms/{roomId}/choose
 { "playerId": "p_abc123", "general": "关羽" }
 ```
 
-- 开局时每名玩家会分到 **3 个随机候选武将**，55 名常规武将的池子全局共享、互不重复（5 人局共发出 15 个）；11 位稀有武将（5 位神将、乐·蔡文姬、卧龙诸葛 15%、神·姜维 1%、武·陆逊 1%、界·徐盛 50%、妖·周泰 10%，其余 5%）各自独立掷概率，命中后顶替普通候选位，因此候选里可能出现稀有武将
+- 开局时每名玩家会分到 **3 个随机候选武将**，66 名常规武将的池子全局共享、互不重复（5 人局共发出 15 个）；12 位稀有武将（7 位神将、乐·蔡文姬、卧龙诸葛 15%、神·姜维 1%、武·陆逊 1%、界·徐盛 50%、妖·周泰 10%，其余 5%）各自独立掷概率，命中后顶替普通候选位，因此候选里可能出现稀有武将
 - **武将池**由建房参数 `generalPool` 决定（见 §1 创建房间），只影响候选怎么随机，身份、体力、技能结算一概不变：
   | 池 | 候选来源 |
   |---|---|
-  | `CLASSIC` 经典（默认） | 55 常规 + 11 稀有按概率混入 |
-  | `STANDARD` 标准 | 只有 55 常规，**不会**出现神 / 乐 / 界 / 妖 |
-  | `GODS` 诸神之战 | 只有 11 稀有，**等概率**随机、不做概率检定；每人独立抽自己的 3 个（同一人不重复，不同人之间可能撞将） |
+  | `CLASSIC` 经典（默认） | 66 常规 + 12 稀有按概率混入 |
+  | `STANDARD` 标准 | 只有 66 常规，**不会**出现神 / 乐 / 界 / 妖 |
+  | `GODS` 诸神之战 | 只有 12 稀有，**等概率**随机、不做概率检定；每人独立抽自己的 3 个（同一人不重复，不同人之间可能撞将） |
 - **整组重随一次**（见 4.1.1）：选将阶段每人有 1 次机会把当前 3 个候选整组换掉；**上一批会保留在 `candidatesOld` 里仍然可以选**，所以重随不会丢牌
-- 自由模式（`freeMode=true`）下候选改为**全部 66 名武将**（55 常规 + 11 稀有），不再掷稀有概率；`/choose` 可传任意武将名，也允许不同玩家选同一个武将，且在自己未定稿前可以重复调用改选
+- 自由模式（`freeMode=true`）下候选改为**全部 78 名武将**（66 常规 + 12 稀有），不再掷稀有概率；`/choose` 可传任意武将名，也允许不同玩家选同一个武将，且在自己未定稿前可以重复调用改选
 - `general` 必须是自己的候选之一（当前批 `candidates` 或重随前的 `candidatesOld`）；全部玩家选完前可以重复调用改选，也可以先调用 `/unchoose` 清空后重选
 - **主公优先**：身份局主公未选时，其他玩家调用返回「请等待主公先选择武将」；主公选定后其他人才能选。主公公开后若已有其他玩家选将，主公再改选返回「其他玩家已经开始选择，主公不能改选武将」
 - 全部玩家选完后，房间自动从 `CHOOSING` 变为 `PLAYING`，发 4 张起始手牌并进入主公回合
@@ -151,7 +151,7 @@ POST /api/game/rooms/{roomId}/reroll
 ```
 
 - 仅 `status=CHOOSING` 可用；调用后当前 3 个候选整体搬进 `players[i].candidatesOld`，再发 3 个新候选到 `candidates`，`rerollLeft` 归 0
-- 新旧两批互不重复，且都会避开本局其他人已经拿到过的候选；经典模式的重随仍然按概率重新掷稀有顶替，诸神之战的重随只会从 11 名稀有武将里等概率再抽
+- 新旧两批互不重复，且都会避开本局其他人已经拿到过的候选；经典模式的重随仍然按概率重新掷稀有顶替，诸神之战的重随只会从 12 名稀有武将里等概率再抽
 - **重随前后都可以选**：`/choose` 接受 `candidates` ∪ `candidatesOld` 里的任意武将
 - 失败情形：`当前不是选将阶段`、`你不在这个房间里`、`自由模式全部武将任选，不需要重随`、`你已经选定武将，不能重随`、`你已经用过这次重随了`
 - 自由模式不提供重随（本来就能任选全部武将）；机器人不会重随，机会留给人
@@ -340,6 +340,26 @@ GET /api/game/rooms/{roomId}/state?playerId=p_abc123
 | `players[].dimengUsed` | 鲁肃【缔盟】本出牌阶段是否已发动，所有人可见；新回合重置 |
 | `players[].tianCount` | 邓艾【屯田】置于武将牌上的【田】数量，所有人可见 |
 | `players[].tian` | **只包含自己**的【田】明细（牌面），别人只能看到 `tianCount` |
+| `players[].tiaoxinUsed` | 姜维【挑衅】本出牌阶段是否已发动，所有人可见 |
+| `players[].tiaoxinInRange` | 该角色的攻击范围内是否含有当前视角玩家（姜维【挑衅】选目标用），所有人可见 |
+| `players[].fangquanSkipped` | 刘禅【放权】本回合是否已跳过出牌阶段，所有人可见 |
+| `players[].ruoyuUsed` | 刘禅【若愚】觉醒技是否已发动 |
+| `players[].hunziUsed` | 孙策【魂姿】觉醒技是否已发动（制霸拒绝拼点的依据） |
+| `players[].zhibaaUsed` | 该吴势力角色本出牌阶段是否已发动【制霸】 |
+| `players[].shiCharge` / `shiChargeMax` | 势邓艾【屯田】当前蓄力点 / 蓄力点上限 |
+| `players[].shiTuntianUsed` | 势邓艾本出牌阶段是否已发动【屯田】 |
+| `players[].huashenCount` | 左慈【化身】牌数量（人人可见） |
+| `players[].huashenRevealed` / `huashenSkill` | 左慈当前亮出的化身牌 / 获得的技能名（人人可见） |
+| `players[].huashenCards` | **只包含自己**的化身牌列表（武将名） |
+| `players[].juzhanYang` | 严颜【拒战】当前面：`true` 阳 / `false` 阴 |
+| `players[].huangMarks` | 神·张角【异兆】当前「黄」标记数量，所有人可见 |
+| `players[].lieshiUsed` | 族荀采【烈誓】本出牌阶段是否已发动，所有人可见 |
+| `players[].daojieUsed` | 族荀采【蹈节】本回合是否已发动，所有人可见 |
+| `players[].guanguUsed` / `guanguYang` / `guanguViewed` | 族钟琰【观骨】本阶段是否已发动 / 当前阴阳 / 上次观看牌数 |
+| `players[].usedNameLengths` | 族钟琰【啸咏】展示：本回合已使用过的牌名字数集合（1~4 字等）；仅在该玩家自己的回合下发，其他时刻为空数组 |
+| `players[].baozuUsed` | 族钟琰【保族】限定技是否已发动 |
+| `players[].shenjunCount` / `shenjunNames` / `shenjunUsed` | 族荀淑【神君】标记数量 / 已标记牌名 / 本阶段是否已使用 |
+| `players[].bolongUsed` | 族王淩【驳龙】本出牌阶段是否已发动 |
 | `players[].hujiaCount` | 乐·蔡文姬【霜笳】当前的「胡笳」数量（人人可见）；胡笳不计入手牌数，其他角色与她的距离 +1/张（最多 +5） |
 | `players[].fireDamageBonus` | 当前【狂风】造成的火焰伤害加成，所有人可见 |
 | `players[].nonThunderImmune` | 当前是否受【大雾】保护（防止非雷电伤害），所有人可见 |
@@ -396,6 +416,7 @@ GET /api/game/rooms/{roomId}/state?playerId=p_abc123
 | `LONGDAO` | 青龙偃月刀：杀被闪避后，询问是否追加一张杀（问的是**攻击方**） | `/respond` |
 | `GUANSHI` | 贯石斧：杀被闪避后，询问是否弃 2 张牌强制命中（问的是**攻击方**）；强制命中仍按原【杀】结算，`shaType` / `shaBonus`（火杀属性、酒加成）一并保留 | `/respond`（传 `cardIds`） |
 | `DIZHU_BID` | 斗地主叫分：`options` 是本次可叫的分数（`0` 不叫，其余必须高于当前最高分） | `/bid` |
+| `FARMER_REWARD` | 斗地主：一名农民阵亡后，存活农民选择摸两张牌或回复 1 点体力 | `/farmer-reward`（`draw`） |
 | `FEIYANG` | 斗地主地主【飞扬】：判定阶段开始时，判定区有牌且手牌 ≥2，询问是否弃 2 张手牌跳过**一种**判定；`options` 是判定区各张牌的 id | `/feiyang`（传 `judgeCardId` + `cardIds`，`cardIds=[]` 表示放弃） |
 | `HAOSHI` | 鲁肃【好施】：摸牌阶段开始询问是否多摸两张 | `/haoshi`（`active`） |
 | `HAOSHI_GIVE` | 鲁肃【好施】：摸完手牌 >5，选择 `need` 张手牌交给 `seatOptions` 中手牌最少的角色 | `/haoshi-give`（`cardIds` + `targetSeat`） |
@@ -404,6 +425,31 @@ GET /api/game/rooms/{roomId}/state?playerId=p_abc123
 | `QIAOBIAN_TAKE` | 张郃【巧变】：跳过摸牌后，选择 1-2 名有手牌角色各获得一张手牌；`options` 是可选座位 | `/qiaobian-take`（`targetSeats`，空数组放弃） |
 | `QIAOBIAN_MOVE` | 张郃【巧变】：跳过出牌后移牌；`options` 是可移动的场上牌 id，`seatOptions` 是目标座位 | `/qiaobian-move`（`moveCardId` + `targetSeat`，均空表示放弃） |
 | `TUNTIAN` | 邓艾【屯田】：回合外失去牌后询问是否判定 | `/tuntian`（`active`） |
+| `TIAOXIN` | 姜维【挑衅】：目标选择对姜维使用一张【杀】或放弃；`options` 是可用的【杀】 | `/respond`（传 `cardId`，空表示放弃） |
+| `ZHIJI` | 姜维【志继】觉醒：选择回复 1 点体力或摸两张牌 | `/zhiji`（`option=1/2`） |
+| `XIANGLE` | 刘禅【享乐】：杀的使用者选择弃一张基本牌，否则此【杀】对刘禅无效 | `/xiangle`（`cardId`，空表示不弃） |
+| `FANGQUAN` | 刘禅【放权】：出牌阶段开始时是否跳过出牌阶段 | `/fangquan`（`skip`） |
+| `FANGQUAN_END` | 刘禅【放权】：结束阶段弃一张手牌，选一名其他角色获得额外回合 | `/fangquan-end`（`cardId` + `targetSeat`，均空表示放弃） |
+| `JIJIANG` | 主公技【激将】：蜀势力角色选择是否打出一张【杀】 | `/jijiang`（`cardId`，空表示不出） |
+| `ZHIBAA_ACCEPT` | 孙策【制霸】：已觉醒的孙策选择是否拒绝拼点 | `/zhibaa-accept`（`accept`） |
+| `ZHIBAA_RESP` | 孙策【制霸】：孙策选择拼点牌 | `/zhibaa-resp`（`cardId`） |
+| `SHI_JIXI` | 势邓艾【急袭】：弃当前回合角色一张牌并选择虚拟【顺手牵羊】目标 | `/shi-jixi`（`costCardId`，`-1` 随机手牌；`targets`） |
+| `GUZHENG` | 张昭张纮【固政】：选择返还给当前回合角色的一张弃牌 | `/guzheng`（`cardId`，空表示放弃） |
+| `HUASHEN` | 左慈【化身】：回合开始 / 结束时选择更换亮出的化身牌及其技能；`generalOptions` 可选武将，`generalSkillOptions` 为每个武将可选技能，`currentGeneral` 当前亮出 | `/huashen`（`general`、`skill`；`general=null` 保持） |
+| `XINSHENG` | 左慈【新生】：受到伤害后是否将游戏外武将牌置入化身牌堆 | `/xinsheng`（`active`） |
+| `JUZHAN_YANG` | 严颜【拒战·阳】：成为其他角色【杀】目标后是否与其各摸一张并封锁 | `/juzhan`（`active`） |
+| `JUZHAN_YIN` | 严颜【拒战·阴】：使用【杀】指定目标后是否获得其一张牌并封锁 | `/juzhan`（`active`） |
+| `SANSHAO` | 神·张角【三首】：受到伤害时亮出牌堆顶三张，若含本回合未使用的牌类型则防止伤害 | `/sanshao`（`active`） |
+| `SIJUN` | 神·张角【肆军】：准备阶段是否移去所有「黄」并获得总和 36 的牌 | `/sijun`（`active`） |
+| `TIANJIE` | 神·张角【天劫】：选择至多 3 名其他角色承受雷电伤害 | `/tianjie`（`targets`，空数组表示放弃） |
+| `LIESHI_OTHER` | 族荀采【烈誓】：被指定角色选择另一项执行 | `/lieshi-other`（`option=1/2/3`） |
+| `DAOJIE` | 族荀采 / 族荀淑【蹈节】：失去体力 / 锁定技，令同族角色获得锦囊牌 | `/daojie`（`loseSkill`，空为失去 1 点体力；`targetSeat`） |
+| `GUANGU` | 族钟琰【观骨】：从观看的牌堆顶 / 手牌中选一张 | `/guangu-choose`（`cardId`，空为放弃） |
+| `SHENJUN` | 族荀淑【神君】：选择一种已标记牌名并使用所有神君牌；选择【杀】时 X 张神君牌逐张当 X 张【杀】使用，不计入出杀次数 | `/shenjun`（`name`、`targetSeat`） |
+| `BAOZU` | 族钟琰【保族】：是否令同族濒死角色横置并回复 1 点体力 | `/baozu`（`active`） |
+| `BOLONG` | 族王淩【驳龙】：目标选择第 1 / 2 项 | `/bolong-choice`（`option`） |
+| `BOLONG_GIVE` | 族王淩【驳龙】：发动者选择交给目标的一张牌 | `/bolong-give`（`cardId`） |
+| `BOLONG_TAKE` | 族王淩【驳龙】：目标选择交给发动者的牌 | `/bolong-take`（`cardIds`） |
 | `QIXING_INIT` | 神·诸葛亮【七星】起始选牌：从 11 张候选中选 4 张作为手牌 | `/qixing/init` |
 | `QIXING_REPLACE` | 神·诸葛亮【七星】摸牌阶段结束：用至少 1 张手牌替换等量【星】 | `/qixing/replace` 或 `/respond` 跳过 |
 | `SHELIE` | 神·吕蒙【涉猎】：牌堆顶 5 张已亮出，每种花色至多选 1 张 | `/shelie`；`cardIds=[]` 表示不发动 |
@@ -858,7 +904,7 @@ POST /api/game/rooms/{roomId}/skill
 }
 ```
 
-- `skill`：技能枚举名，目前可主动发动的有 `RENDE`（仁德）、`ZHIENG`（制衡）、`LIJIAN`（离间）、`JIEYIN`（结姻）、`WUSHENG`（武圣）、`GUOSE`（国色）、`LONGDAN`（龙胆）、`KUROU`（苦肉）、`QIXI`（奇袭）、`WUSHEN`（武神）、`KUANGFENG`（狂风）、`DAWU`（大雾）、`GONGXIN`（攻心）、`QINGNANG`（青囊）、`LVXIN`（滤心，见 10.2.21）、`LIMU`（立牧，见 10.2.25）、`LIANHUAN`（连环，见 10.2.29）、`PINGXIANG`（平襄）、`RUXIAN`（儒贤）、`HUOJI`（火计）、`QIANGXI`（强袭，见 9.2.7）、`XIONGLUAN`（雄乱）、`QIMOU`（奇谋，需额外传 `amount` 作为 X）、`JIUCHI`（酒池，见 10.2.32）、`SHUANGXIONG`（双雄转化，见 10.2.32）、`DIMENG`（缔盟，2 个其他目标，见 10.2.43）
+- `skill`：技能枚举名，目前可主动发动的有 `RENDE`（仁德）、`ZHIENG`（制衡）、`LIJIAN`（离间）、`JIEYIN`（结姻）、`WUSHENG`（武圣）、`GUOSE`（国色）、`LONGDAN`（龙胆）、`KUROU`（苦肉）、`QIXI`（奇袭）、`WUSHEN`（武神）、`KUANGFENG`（狂风）、`DAWU`（大雾）、`GONGXIN`（攻心）、`QINGNANG`（青囊）、`LVXIN`（滤心，见 10.2.21）、`LIMU`（立牧，见 10.2.25）、`LIANHUAN`（连环，见 10.2.29）、`PINGXIANG`（平襄）、`RUXIAN`（儒贤）、`HUOJI`（火计）、`QIANGXI`（强袭，见 9.2.7）、`XIONGLUAN`（雄乱）、`QIMOU`（奇谋，需额外传 `amount` 作为 X）、`JIUCHI`（酒池，见 10.2.32）、`SHUANGXIONG`（双雄转化，见 10.2.32）、`DIMENG`（缔盟，2 个其他目标，见 10.2.43）、`TIAOXIN`（挑衅，1 个目标，见 10.2.44）
 - `KUROU` 不需要选牌和选目标，`cardIds` / `targets` 传空数组；`QIXI` 需 1 张黑色手牌 + 1 个目标
 - `QINGGUO`（倾国）是纯响应技能，不需要主动发动：甄姬手牌里的黑牌会自动进入「需要出【闪】」的 `pending.options`，调本接口会返回提示
 - `BIYUE`（闭月）、`JIANXIONG`（奸雄）、`FANKUI`（反馈）、`HONGYAN`（红颜）、`QICAI`（奇才）、`GUICAI`（鬼才）是自动触发 / 锁定技能，不需要也不允许调用本接口；`GANGLIE`（刚烈）改用 `/ganglie` 与 `/ganglie-choice` 两个接口（见 10.2.10）；`LIANYING`（连营）改用 `/lianying`（见 10.2.11）；`GUANXING`（观星）改用 `/guanxing`（见 10.2.17）；`LIULI`（流离）改用 `/liuli`（见 10.2.18）；`LUOSHEN`（洛神）由后端自动结算，不产生询问；`TIANXIANG`（天香）改用 `/tianxiang` 与 `/tianxiang-choice` 两个接口（见 10.2.19 / 10.2.20）
@@ -1876,6 +1922,383 @@ POST /api/game/rooms/{roomId}/jixi
 
 - `tianCardId` 必须是自己的【田】；把该牌当【顺手牵羊】使用（距离 1 以内），之后照常进入无懈 / 选牌流程。
 
+### 10.2.44 姜维【挑衅】/【志继】
+
+**挑衅**（出牌阶段限一次，走 `/skill`）
+
+```
+POST /api/game/rooms/{roomId}/skill
+{ "playerId": "p_jiangwei", "skill": "TIAOXIN", "cardIds": [], "targets": [2] }
+```
+
+- `targets` 只能选一名**攻击范围内包含姜维**的其他角色（`PlayerVO.tiaoxinInRange=true`）；没有合法目标时前端置灰。
+- 目标收到 `Pending.Type.TIAOXIN`，`options` 是其可使用 / 打出的【杀】；目标用 `/respond` 传 `cardId` 出杀，或传空放弃。
+- 出【杀】：走正常【杀】结算，姜维需出【闪】，否则受到 1 点伤害；该【杀】不占用目标本回合的出【杀】次数。
+- 放弃：姜维弃置目标一张牌；目标有装备 / 判定牌时返回 `PICK_CARD` 由姜维选，只有手牌时随机弃置一张。
+- 发动后 `PlayerVO.tiaoxinUsed=true`，本出牌阶段不能再次发动。
+
+**志继**（觉醒技，一局一次）
+
+准备阶段开始时若姜维没有手牌，服务器自动下发 `Pending.Type.ZHIJI`：
+
+```
+POST /api/game/rooms/{roomId}/zhiji
+{ "playerId": "p_jiangwei", "option": 1 }
+```
+
+- `option=1`：回复 1 点体力；`option=2`：摸两张牌。
+- 结算后减 1 点体力上限（最低 1，当前体力超过新上限会压低），获得【观星】并立即进入【观星】准备阶段流程。
+- `PlayerVO.skills` 会增加 `GUANXING`；`zhijiUsed` 为本局是否已觉醒。
+
+### 10.2.45 刘禅【享乐】/【放权】/【若愚】、孙策【激昂】/【魂姿】/【制霸】
+
+**享乐**（锁定技）
+
+其他角色使用【杀】指定刘禅后，若其手牌有基本牌，返回 `Pending.Type.XIANGLE`（`options` 为基本牌）：
+
+```
+POST /api/game/rooms/{roomId}/xiangle
+{ "playerId": "p_source", "cardId": 123 }
+```
+
+- `cardId` 为空表示不弃基本牌，此【杀】对刘禅无效；弃置后继续正常【闪】/伤害流程。
+- 手牌没有基本牌时服务器直接判定此【杀】无效，不产生 pending。
+
+**放权**
+
+出牌阶段开始时返回 `Pending.Type.FANGQUAN`：
+
+```
+POST /api/game/rooms/{roomId}/fangquan
+{ "playerId": "p_liushan", "skip": true }
+```
+
+- `skip=true` 跳过出牌阶段，直接进入弃牌 / 结束阶段；`false` 正常出牌。
+- 跳过出牌阶段后，结束阶段若手里有手牌，返回 `FANGQUAN_END`（`options`=手牌，`seatOptions`=其他存活角色）：
+
+```
+POST /api/game/rooms/{roomId}/fangquan-end
+{ "playerId": "p_liushan", "cardId": 123, "targetSeat": 2 }
+```
+
+- 弃置一张手牌后目标获得额外回合；`cardId`/`targetSeat` 为空表示放弃。额外回合结束从刘禅的下家继续，不推进轮次。
+
+**若愚**（主公技·觉醒技，自动）
+
+准备阶段开始时若刘禅是存活角色中体力值最低者（或之一）：体力上限 +1、回复 1 点体力、获得 `JIJIANG`，`PlayerVO.ruoyuUsed=true`。非主公不触发。
+
+**激将**（主公技）
+
+- 响应【杀】（`SHA_RESP` / `JUEDOU` / `JIEDA`）时调用 `/jijiang`（只传 `playerId`）向其他蜀势力角色求助；有角色打出【杀】则视为刘禅打出，继续原响应。
+- 出牌阶段调用 `/jijiang` 并传 `targets`，令蜀势力角色打出的【杀】视为刘禅使用：
+
+```
+POST /api/game/rooms/{roomId}/jijiang
+{ "playerId": "p_liushan", "targets": [2] }
+```
+
+- 蜀势力角色收到 `Pending.Type.JIJIANG`，用同一接口传 `cardId` 打出【杀】，或传空拒绝。
+
+**激昂**（自动）
+
+孙策使用【决斗】/红色【杀】指定目标后，或成为【决斗】/红色【杀】目标后，自动摸 1 张牌并写日志；同一张多目标【杀】按成为目标的次数分别触发。
+
+**魂姿**（觉醒技，自动）
+
+准备阶段开始时若孙策体力值为 1：体力上限 -1，获得 `YINGZI` 和 `YINGHUN`，`PlayerVO.hunziUsed=true`；英姿同时把手牌上限改为体力上限，英魂按原孙坚【英魂】流程在同一准备阶段询问。
+
+**制霸**（主公技）
+
+其他吴势力角色的出牌阶段限一次，可向主公孙策发起拼点：
+
+```
+POST /api/game/rooms/{roomId}/zhibaa
+{ "playerId": "p_wu", "cardId": 123 }
+```
+
+- 孙策未发动【魂姿】：直接返回 `ZHIBAA_RESP`（`options`=孙策手牌）。
+- 孙策已发动【魂姿】：先返回 `ZHIBAA_ACCEPT`，孙策可拒绝：
+
+```
+POST /api/game/rooms/{roomId}/zhibaa-accept
+{ "playerId": "p_sunce", "accept": false }
+```
+
+- 接受后选拼点牌：
+
+```
+POST /api/game/rooms/{roomId}/zhibaa-resp
+{ "playerId": "p_sunce", "cardId": 456 }
+```
+
+- 吴势力角色点数不大于孙策（没赢）时，孙策获得两张拼点牌；赢了则两张牌进弃牌堆。`PlayerVO.zhibaaUsed` 标记该吴角色本阶段是否已发动。
+
+### 10.2.46 势邓艾【屯田】/【凿险】/【急袭】、张昭张纮【直谏】/【固政】
+
+**屯田（消耗蓄力）**
+
+出牌阶段限一次，消耗任意点蓄力，令至多等量名角色各获得一张红桃牌：
+
+```
+POST /api/game/rooms/{roomId}/shi-tuntian
+{ "playerId": "p_dengai", "consumed": 3, "targets": [1, 2] }
+```
+
+- `consumed` 必须为 1..当前蓄力点；`targets` 可空（只触发凿险），长度不得超过 `consumed`；
+- 目标可以是自己；红桃牌优先从弃牌堆取，弃牌堆没有再从牌堆取；
+- 一次性消耗 ≥3 / ≥5 / ≥7 时，锁定技【凿险】依次从弃牌堆获得【无中生有】/【无懈可击】/【五谷丰登】；
+- 任意角色回合开始时，若 `shiCharge == shiChargeMax`，自动摸 1 张并令 `shiChargeMax + 1`（初始 0/0 也会触发）。
+
+**急袭**
+
+`Pending.Type.SHI_JIXI` 的 `options` / `revealedCards` 是当前回合角色的明牌（装备 / 判定），`seatOptions` 是本回合势邓艾使用过牌指定过的其他角色：
+
+```
+POST /api/game/rooms/{roomId}/shi-jixi
+{ "playerId": "p_dengai", "costCardId": 123, "targets": [1, 2] }
+```
+
+- `costCardId=-1`：随机弃置当前回合角色一张手牌；`null` + 空 `targets`：放弃发动；
+- `targets` 必须来自 `seatOptions`，可多选；
+- 服务器使用一张虚拟【顺手牵羊】，无视距离，逐个目标结算；目标只有手牌时随机拿一张。
+
+**直谏**
+
+```
+POST /api/game/rooms/{roomId}/zhijian
+{ "playerId": "p_zhangzhao", "cardId": 123, "targetSeat": 2 }
+```
+
+- `cardId` 必须是手牌中的装备牌；目标必须为其他存活角色；
+- 目标同栏原有装备进入弃牌堆并触发失去装备效果，然后张昭张纮摸 1 张；
+- 出牌阶段可反复发动。
+
+**固政**
+
+其他角色的弃牌阶段结束时，若有本阶段弃置的手牌，返回 `Pending.Type.GUZHENG`（`options` / `revealedCards` 为本阶段弃置的手牌，`sourceSeat` 为弃牌角色）：
+
+```
+POST /api/game/rooms/{roomId}/guzheng
+{ "playerId": "p_zhangzhao", "cardId": 123 }
+```
+
+- 选中的牌由当前回合角色收回；其余本阶段弃置的牌由张昭张纮获得；
+- `cardId=null` 表示放弃，所有牌留在弃牌堆。
+
+### 10.2.47 左慈【化身】/【新生】、严颜【拒战】
+
+**化身**
+
+开局自动从游戏外武将牌随机获得 2 张化身牌并亮出其中一张，开局技能随机；之后更换化身牌时由玩家自主选择该武将的一个技能。同时把左慈的性别、势力改为与该化身牌相同。每名角色回合开始时 / 结束后，若左慈手中有至少 2 张化身牌，返回 `Pending.Type.HUASHEN`：
+
+```json
+{
+  "type": "HUASHEN",
+  "seat": 0,
+  "generalOptions": ["关羽", "张飞"],
+  "generalSkillOptions": {
+    "关羽": ["武圣"],
+    "张飞": ["咆哮"]
+  },
+  "currentGeneral": "关羽",
+  "prompt": "【化身】回合开始：你可以更改亮出的化身牌（当前：关羽）"
+}
+```
+
+```
+POST /api/game/rooms/{roomId}/huashen
+{ "playerId": "p_zuoci", "general": "张飞", "skill": "咆哮" }
+```
+
+- `general` 必须是 `generalOptions` 中的一张；传 `null` 表示保持当前化身牌；
+- `skill` 从该武将的 `generalSkillOptions[general]` 中选择，玩家自主决定获得哪个技能；不传时保留旧版随机行为（兼容旧客户端）；
+- 更换后，旧化身技能从 `players[].skills` 移除，选择的新技能加入；若新技能是主动 / 转化技，会更新 `players[].skill` / `skillCn`；
+- 性别、势力同步变化，`players[].gender` / `kingdom` 按新化身牌返回。
+
+**新生**
+
+左慈每受到 1 点伤害后，在安全结算点返回 `Pending.Type.XINSHENG`：
+
+```
+POST /api/game/rooms/{roomId}/xinsheng
+{ "playerId": "p_zuoci", "active": true }
+```
+
+- `active=true`：从游戏外武将牌随机取 1 张加入 `players[].huashenCards`；不会立即亮出，之后回合开始 / 结束更换化身时可选；
+- `active=false`：放弃；
+- 没有可用游戏外武将牌时只写日志，不弹询问。
+
+**拒战（严颜，转换技）**
+
+- 阳面：严颜成为其他角色使用【杀】的目标后，返回 `Pending.Type.JUZHAN_YANG`；发动则双方各摸 1 张，并在当前回合记录「来源不能使用牌指定严颜」，然后转为阴面；
+- 阴面：严颜使用【杀】指定一名角色为目标后，返回 `Pending.Type.JUZHAN_YIN`；发动则先转为阳面并记录「严颜本回合不能使用牌指定该目标」，然后返回 `PICK_CARD` 选牌（`options` 为装备 / 判定明牌，`-1` 为随机手牌），获得该牌后继续原来的【杀】结算；
+- 放弃询问不转换面；
+- 两个方向都通过 `POST /api/game/rooms/{roomId}/juzhan` 回答：
+
+```json
+{ "playerId": "p_yanyan", "active": true }
+```
+
+- 锁定限制对【杀】、单体锦囊、群体锦囊及【桃园结义】/【五谷丰登】等目标检查；被封锁目标不会出现在可指定的目标列表中，强行传入返回「【拒战】你本回合不能再对…使用牌」。
+
+### 10.2.48 神·张角【异兆】/【三首】/【肆军】/【天劫】、族荀采【烈誓】/【点盏】/【还阴】/【蹈节】
+
+**异兆**（锁定技，不弹询问）
+
+- 神·张角使用 / 打出一张牌时，按牌面点数增加 `players[].huangMarks`；自己的手牌、装备区、判定区里的牌因弃置进入弃牌堆时，也按点数增加；
+- 每次「黄」的十位数（点数 / 10 取整）变化时，从牌堆随机获得一张点数等于新十位数的牌（例如 9 → 10 时获得 1 点牌，19 → 20 时获得 2 点牌）；
+- 使用后进入弃牌堆的同一张牌不会重复计数；`huangMarks` 对所有人可见。
+
+**三首**
+
+受到伤害时，在伤害实际结算前返回 `Pending.Type.SANSHAO`。`revealedCards` 是牌堆顶三张牌，`damageAmount` / `damageElement` 是本次伤害信息。发动后若三张牌中有本回合尚未被使用过的牌类型（基本牌 / 锦囊牌 / 装备牌），则防止此次伤害，否则照常结算；亮出的牌不离开牌堆。
+
+```
+POST /api/game/rooms/{roomId}/sanshao
+{ "playerId": "p_zhangjiao", "active": true }
+```
+
+**肆军**
+
+准备阶段若 `huangMarks > 牌堆牌数`，返回 `Pending.Type.SIJUN`。发动后移去所有「黄」，从牌堆随机取若干张点数之和为 36 的牌加入手牌，洗牌并标记本回合牌堆洗过牌；凑不出 36 时只移去「黄」并洗牌。
+
+```
+POST /api/game/rooms/{roomId}/sijun
+{ "playerId": "p_zhangjiao", "active": true }
+```
+
+**天劫**
+
+每名角色回合结束时，若本回合牌堆洗过牌，返回 `Pending.Type.TIANJIE`。`seatOptions` 为其他存活角色；选择至多 3 名，按顺序各造成 X 点雷电伤害，X 为目标手牌中【闪】的数量且至少为 1。空数组表示放弃。
+
+```
+POST /api/game/rooms/{roomId}/tianjie
+{ "playerId": "p_zhangjiao", "targets": [1, 2] }
+```
+
+**烈誓**
+
+出牌阶段限一次，主动选择一项并指定一名角色：
+
+```
+POST /api/game/rooms/{roomId}/lieshi
+{ "playerId": "p_zuxuncai", "option": 2, "targetSeat": 1 }
+```
+
+- `option=1`：废除自己的判定区并受到 1 点火焰伤害；
+- `option=2`：弃置所有【闪】；
+- `option=3`：弃置所有【杀】；
+- 结算后目标角色返回 `Pending.Type.LIESHI_OTHER`，`options` 为另外两项的编号，通过 `/lieshi-other` 回答：
+
+```
+POST /api/game/rooms/{roomId}/lieshi-other
+{ "playerId": "p_target", "option": 3 }
+```
+
+**点盏**（锁定技，不弹询问）
+
+每轮每种花色首次被族荀采使用后触发：若此牌只有一个目标，横置该目标；重铸（弃置并摸回）自己所有同花色手牌；横置或重铸完成任意一项即额外摸 1 张。触发状态记录在服务端，不单独返回 pending。
+
+**还阴**（锁定技，不弹询问）
+
+族荀采进入濒死状态时，先把 `players[].handCount` 摸至 4（不少于 4 则不摸），然后进入求桃流程。
+
+**蹈节**
+
+每回合首次使用非伤害类锦囊牌后返回 `Pending.Type.DAOJIE`。`skillOptions` 为族荀采当前可失去的锁定技名，`seatOptions` 为同族角色：
+
+```
+POST /api/game/rooms/{roomId}/daojie
+{ "playerId": "p_zuxuncai", "loseSkill": null, "targetSeat": 1 }
+```
+
+- `loseSkill=null` 表示失去 1 点体力；传 `DIANZHAN` / `HUANYIN` / `DAOJIE` 等表示失去对应锁定技；
+- 选择同族角色后，该角色获得此锦囊牌；没有同族角色或牌已不在弃牌堆时不触发。
+
+---
+
+### 10.2.49 族钟琰【观骨】/【啸咏】/【保族】、族荀淑【神君】/【八龙】/【蹈节】、族王淩【驳龙】/【中流】
+
+**观骨**
+
+出牌阶段限一次，主动选择阳 / 阴与观看张数（1~4）：
+
+```
+POST /api/game/rooms/{roomId}/guangu
+{ "playerId": "p_zuzhongyan", "targetSeat": 1, "viewCount": 2 }
+```
+
+- `viewCount`：选择观看的张数（1~4，缺省 4）；越界返回错误「【观骨】观看张数须为 1~4 张」；
+- 阳：`targetSeat` 可省略，服务端返回 `Pending.Type.GUANGU`，`revealedCards` 为牌堆顶 `viewCount` 张（牌堆不足时按实际数）；
+- 阴：必须传 `targetSeat`（可为自己），`revealedCards` 为目标至多 `viewCount` 张手牌（按目标手牌数封顶）；
+- 通过 `/guangu-choose` 选择一张，选中的牌进入族钟琰手牌（带观骨获得标记：打出【杀】无次数限制且不计入出杀次数，进入弃牌堆即清除），之后可按正常规则使用；`cardId=null` 表示放弃选择：
+
+```
+POST /api/game/rooms/{roomId}/guangu-choose
+{ "playerId": "p_zuzhongyan", "cardId": 123 }
+```
+
+- 本次观看张数记录为 `guanguViewed`；发动后阴阳翻转；
+- 【啸咏】在她本回合首次使用牌名字数等于 `guanguViewed` 的牌时把 `guanguUsed` 重置为 `false`，本回合只触发一次。
+
+**保族**
+
+同族角色进入濒死时返回 `Pending.Type.BAOZU`，`seat` 为族钟琰，`targetSeat` 为濒死角色：
+
+```
+POST /api/game/rooms/{roomId}/baozu
+{ "playerId": "p_zuzhongyan", "active": true }
+```
+
+- 发动：濒死角色横置并回复 1 点体力，`baozuUsed=true`；回复后仍未脱离濒死则继续求桃；
+- 放弃：`baozuUsed` 不变，继续普通求桃流程；
+- 宗族：钟氏 / 荀氏 / 王氏（按「族」后第一个字判定）。
+
+**神君**
+
+当任意角色使用【杀】或普通锦囊牌时，族荀淑把所有同名手牌记为神君；当前出牌阶段结束时（即使族荀淑不是当前角色）返回 `Pending.Type.SHENJUN`，`skillOptions` 为已标记牌名，`revealedCards` 为神君牌：
+
+```
+POST /api/game/rooms/{roomId}/shenjun
+{ "playerId": "p_zuxunshu", "name": "杀", "targetSeat": 1 }
+```
+
+- `name=null` 表示放弃；
+- 发动时消耗所有神君牌，把它们当作 `name` 指定牌名使用；需要目标的牌型必须传 `targetSeat`；
+- 若 `name` 是【杀】/【火杀】/【雷杀】，X 张神君牌会逐张当 X 张【杀】使用，**不计入本回合出杀次数**；每张仍正常询问目标【闪】并结算伤害；
+- 本阶段未使用则阶段结束清空标记。
+
+**八龙**（锁定技，不弹询问）
+
+每回合体力值首次变化后，统计手牌中基本牌 / 锦囊牌 / 装备牌；若锦囊牌为唯一最多，展示手牌并摸至存活角色数。
+
+**蹈节**
+
+族荀淑与族荀采共用 `/daojie`：每回合首次使用非伤害锦囊后，选择失去 1 点体力 / 一个锁定技，令一名同族角色（荀氏）获得此牌。
+
+**驳龙**
+
+出牌阶段限一次：
+
+```
+POST /api/game/rooms/{roomId}/bolong
+{ "playerId": "p_zuwangling", "targetSeat": 2 }
+```
+
+目标返回 `Pending.Type.BOLONG`，通过 `/bolong-choice` 选择：
+
+```
+POST /api/game/rooms/{roomId}/bolong-choice
+{ "playerId": "p_target", "option": 1 }
+```
+
+- 选项 1：发动者通过 `Pending.Type.BOLONG_GIVE` 选择一张手牌交给目标（`/bolong-give`，`cardId`），随后视为发动者对其使用一张雷【杀】；
+- 选项 2：目标通过 `Pending.Type.BOLONG_TAKE` 选择交给发动者的牌（`/bolong-take`，`cardIds`，至多发动者手牌数），随后发动者获得【酒】效果（下一张【杀】伤害 +1）。
+
+**中流**（锁定技，不弹询问）
+
+族王淩使用不是同族角色手牌的牌（例如技能虚拟牌）时，重置【驳龙】的已发动标记。
+
 ---
 
 ## 10.3 局内聊天
@@ -1900,7 +2323,7 @@ POST /api/game/rooms/{roomId}/chat
   - `seat`：发言者座位号，观战者为 -1
   - `kind`：`PLAYER` / `WATCHER`
 - 玩家与观战者共用同一个聊天频道，消息随状态轮询下发
-- 前端输入框上方内置 5 条快捷语：`快点儿吧，等到我花儿都谢了！`、`你这波操作，我看不懂但大受震撼`、`稳住，我们能赢！`、`牌不错，可惜马上就是我的了～`、`主公莫慌，我来护驾！`；点击后直接调用本接口发送，不需要手动输入
+- 前端输入框上方内置 5 条快捷语：`快点儿吧，等到我花儿都谢了！`、`你这波操作，我看不懂但大受震撼`、`稳住，我们能赢！`、`牌不错，可惜马上就是我的了～`、`主公莫慌，我来护驾！`；点击后直接调用本接口发送，不需要手动输入；前端快捷语区域支持「收起 / 展开」，折叠状态保存在浏览器本地（`sgs-chat-presets-collapsed`）
 
 ---
 
@@ -2061,6 +2484,21 @@ POST /api/game/rooms/{roomId}/feiyang
 | 返回 | 最新 `GameStateVO`；发动后该判定牌置入弃牌堆，其余判定继续结算，然后进入摸牌阶段 |
 
 判定区已废除（张绣【雄乱】）的角色不会被【闪电】/【大闪电】传递选中，对应牌会直接置入弃牌堆；【解围】也不能把牌移入已废除的判定区 / 装备区。
+
+**【农民阵亡奖励】**：
+
+一名农民阵亡、且另一名农民仍存活时，存活农民返回 `Pending.Type.FARMER_REWARD`，可选择摸两张牌或回复 1 点体力：
+
+```
+POST /api/game/rooms/{roomId}/farmer-reward
+{ "playerId": "p_farmer", "draw": true }
+```
+
+| 字段 | 说明 |
+|---|---|
+| `draw` | `true` = 摸两张牌；`false` = 回复 1 点体力（不超过体力上限） |
+
+若阵亡的是当前回合角色，奖励结算后自动推进到下一位；地主阵亡或两名农民均已阵亡时游戏直接结束，不再询问。
 
 状态里的斗地主字段：
 

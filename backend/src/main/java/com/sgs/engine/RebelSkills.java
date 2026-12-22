@@ -201,7 +201,7 @@ final class RebelSkills {
         if (g == null || source == null || lord == null || source == lord) return;
         if (!source.isAlive() || !lord.isAlive() || !lord.hasSkill(Skill.BAONUE)
                 || lord.getRole() != Role.LORD) return;
-        if (!"群".equals(GeneralInfo.kingdomOf(source.getGeneral()))) return;
+        if (!"群".equals(GeneralInfo.kingdomOf(source))) return;
         g.getBaonueQueue().add(new BaonueCtx(source.getSeat(), lord.getSeat()));
     }
 

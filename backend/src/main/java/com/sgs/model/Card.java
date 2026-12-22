@@ -20,6 +20,8 @@ public class Card {
     private boolean usedByPlay;
     /** 虚拟牌（如【平襄】视为使用的火【杀】）：不进入弃牌堆 */
     private boolean virtual;
+    /** 族钟琰【观骨】：这张牌经【观骨】获得；打出【杀】时无次数限制且不计入本回合出杀次数；进弃牌堆时清空 */
+    private boolean guanguObtained;
 
     public Card(int id, Suit suit, int point, CardType type) {
         this.id = id;

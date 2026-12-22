@@ -3,7 +3,7 @@
     <template #content>
       <div class="gd-body">{{ text }}</div>
     </template>
-    <span class="gd-link" @click.stop>详情</span>
+    <span class="gd-link" @click.stop="$emit('detail', text)">详情</span>
   </el-tooltip>
 </template>
 
@@ -11,6 +11,7 @@
 defineProps({
   text: { type: String, default: '' }
 })
+defineEmits(['detail'])
 </script>
 
 <style>
@@ -30,7 +31,7 @@ defineProps({
   line-height: 1.4;
   color: #b71c1c;
   border-bottom: 1px dashed #d08b8b;
-  cursor: help;
+  cursor: pointer;
   white-space: nowrap;
 }
 .gd-link:hover { color: #8e0000; border-bottom-color: #8e0000; }

@@ -89,6 +89,8 @@ public class Pending {
         DIZHU_BID,
         /** 斗地主地主【飞扬】：判定阶段开始时，是否弃两张手牌跳过一种判定 */
         FEIYANG,
+        /** 斗地主：农民阵亡后，存活农民选择摸两张牌或回复 1 点体力 */
+        FARMER_REWARD,
         /** 鲁肃【好施】：摸牌阶段是否多摸两张牌 */
         HAOSHI,
         /** 鲁肃【好施】：手牌大于 5 时，选择一半手牌交给手牌最少的角色 */
@@ -166,7 +168,53 @@ public class Pending {
         /** 庞德【鞬出】：使用【杀】指定目标后，选择弃置其一张牌 */
         JIANDU,
         /** 贾诩【乱武】：对距离最近的角色使用一张【杀】，否则失去 1 点体力 */
-        LUANWU
+        LUANWU,
+        /** 刘禅【享乐】：使用【杀】指定刘禅后，需弃一张基本牌，否则此【杀】无效 */
+        XIANGLE,
+        /** 刘禅【放权】：出牌阶段开始时是否跳过出牌阶段 */
+        FANGQUAN,
+        /** 刘禅【放权】：结束阶段弃一张手牌，选择一名角色获得额外回合 */
+        FANGQUAN_END,
+        /** 主公技【激将】：蜀势力角色选择是否打出一张【杀】 */
+        JIJIANG,
+        /** 孙策【制霸】：已觉醒的孙策选择是否拒绝吴势力角色的拼点 */
+        ZHIBAA_ACCEPT,
+        /** 孙策【制霸】：孙策选择拼点牌 */
+        ZHIBAA_RESP,
+        /** 势邓艾【急袭】：弃当前回合角色一张牌并使用虚拟【顺手牵羊】 */
+        SHI_JIXI,
+        /** 张昭张纮【固政】：选择返还给当前回合角色的一张弃牌 */
+        GUZHENG,
+        /** 左慈【化身】：回合开始 / 结束时选择更改亮出的化身牌 */
+        HUASHEN,
+        /** 左慈【新生】：受到伤害后是否将游戏外武将牌置入化身牌堆 */
+        XINSHENG,
+        /** 严颜【拒战·阳】：成为其他角色【杀】的目标后是否发动 */
+        JUZHAN_YANG,
+        /** 严颜【拒战·阴】：使用【杀】指定目标后是否发动 */
+        JUZHAN_YIN,
+        /** 神·张角【三首】：受到伤害时是否亮出牌堆顶三张牌防止伤害 */
+        SANSHAO,
+        /** 神·张角【肆军】：准备阶段是否移去所有黄并随机获得点数和 36 的牌 */
+        SIJUN,
+        /** 神·张角【天劫】：回合结束时选择至多三名角色造成雷电伤害 */
+        TIANJIE,
+        /** 族荀采【烈誓】：被指定的角色选择另一项 */
+        LIESHI_OTHER,
+        /** 族荀采 / 族荀淑【蹈节】：选择失去体力 / 锁定技，并选择同族角色获得此牌 */
+        DAOJIE,
+        /** 族钟琰【观骨】：从观看的牌中选择一张 */
+        GUANGU,
+        /** 族荀淑【神君】：选择要转化的神君牌名并使用 */
+        SHENJUN,
+        /** 族钟琰【保族】：同族角色濒死是否发动 */
+        BAOZU,
+        /** 族王淩【驳龙】：目标选择一项 */
+        BOLONG,
+        /** 族王淩【驳龙】：发动者选择交给目标的一张牌 */
+        BOLONG_GIVE,
+        /** 族王淩【驳龙】：目标交给发动者若干张牌 */
+        BOLONG_TAKE
     }
 
     /** 询问窗口序号：每新开一次询问自增一次，前端用它区分「同类型同座位」的两次询问 */
@@ -213,6 +261,21 @@ public class Pending {
     /** 这次【杀】的实际牌型：普通杀 / 火杀 / 雷杀（转化杀按转化后的算） */
     /** 可选座位（流离等需要选人的询问） */
     private List<Integer> seatOptions = new ArrayList<>();
+    /** 左慈【化身】：可选的武将名 */
+    private List<String> generalOptions = new ArrayList<>();
+    /** 左慈【化身】：当前亮出的武将名 */
+    private String currentGeneral;
+    /** 左慈【化身】：每个候选化身武将可选的技能（中文名） */
+    private java.util.Map<String, java.util.List<String>> generalSkillOptions = new java.util.LinkedHashMap<>();
+    /** 神·张角【三首】/【天劫】等：本次伤害数值 / 属性 / 是否可传导 / 是否无视防具 */
+    private int damageAmount;
+    private String damageElement;
+    private boolean damageTransfer = true;
+    private boolean damageIgnoreArmor = false;
+    /** 族荀采 / 族荀淑【蹈节】：可失去的锁定技名；神君时为可选牌名 */
+    private List<String> skillOptions = new ArrayList<>();
+    /** 保族：造成濒死的伤害来源座位（-1 无来源） */
+    private int dyingKillerSeat = -1;
 
     private CardType shaType;
     /** 这次【杀】的伤害加成（酒 / 烈弓） */

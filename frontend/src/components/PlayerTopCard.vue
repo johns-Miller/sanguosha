@@ -57,6 +57,10 @@
             title="行图：X 为上一张使用牌的点数；使用 X 的约数点数牌摸 1 张，使用 X 倍数的非转化【杀】无次数限制">
         行图{{ player.lastUsedPoint || '—' }}
       </span>
+      <span v-if="hasGuangu" class="pc-mark"
+            title="族钟琰【观骨】：当前阴阳；X 为上次观骨观看的张数，回合内首次使用牌名字数等于 X 的牌时【啸咏】视为未发动观骨">
+        观骨·{{ player.guanguYang ? '阳' : '阴' }} X={{ player.guanguViewed || '—' }}
+      </span>
       <span
         v-for="sk in skills"
         :key="sk.name"
@@ -65,8 +69,9 @@
           || (sk.name === 'XIONGLUAN' && player.xiongluanUsed)
           || (sk.name === 'QIMOU' && player.qimouUsed) }"
         :title="sk.desc"
+        @click.stop="$emit('skill-detail', sk)"
       >{{ sk.cn }}</span>
-      <GeneralDetail v-if="player.generalDesc" :text="player.generalDesc" />
+      <GeneralDetail v-if="player.generalDesc" :text="player.generalDesc" @detail="(t) => $emit('general-detail', { general: player.general, text: t })" />
       <span class="pc-hand">手牌 {{ player.handCount }}</span>
     </div>
 
@@ -148,7 +153,7 @@ const props = defineProps({
   /** 能否对这名玩家使用互动道具（非自己、存活、对局中、非观战） */
   canInteract: Boolean
 })
-const emit = defineEmits(['select', 'gift'])
+const emit = defineEmits(['select', 'gift', 'skill-detail', 'general-detail'])
 
 const giftOpen = ref(false)
 
@@ -169,6 +174,10 @@ const skills = computed(() => {
 
 const hasXingtu = computed(
   () => (props.player.skills || []).some((s) => s.name === 'XINGTU')
+)
+
+const hasGuangu = computed(
+  () => (props.player.skills || []).some((s) => s.name === 'GUANGU')
 )
 
 function pick(item) {

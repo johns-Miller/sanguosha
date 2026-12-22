@@ -957,6 +957,243 @@ public class RoomService {
         }
     }
 
+    /** 刘禅【享乐】：弃一张基本牌，否则此【杀】无效 */
+    public void xiangle(String roomId, String playerId, Integer cardId) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.xiangle(g, seatOf(g, playerId), cardId);
+        }
+    }
+
+    /** 刘禅【放权】：是否跳过出牌阶段 */
+    public void fangquan(String roomId, String playerId, Boolean skip) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.fangquan(g, seatOf(g, playerId), Boolean.TRUE.equals(skip));
+        }
+    }
+
+    /** 刘禅【放权】：结束阶段弃牌并指定额外回合目标 */
+    public void fangquanEnd(String roomId, String playerId, Integer cardId, Integer targetSeat) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.fangquanEnd(g, seatOf(g, playerId), cardId, targetSeat);
+        }
+    }
+
+    /** 主公技【激将】：发起 / 蜀势力角色响应 */
+    public void jijiang(String roomId, String playerId, Integer cardId, List<Integer> targets) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.jijiang(g, seatOf(g, playerId), cardId, targets);
+        }
+    }
+
+    /** 孙策【制霸】：吴势力角色发起拼点 */
+    public void zhibaa(String roomId, String playerId, Integer cardId) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.zhibaa(g, seatOf(g, playerId), cardId);
+        }
+    }
+
+    /** 孙策【制霸】：是否拒绝拼点 */
+    public void zhibaaAccept(String roomId, String playerId, Boolean accept) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.zhibaaAccept(g, seatOf(g, playerId), Boolean.TRUE.equals(accept));
+        }
+    }
+
+    /** 孙策【制霸】：孙策选择拼点牌 */
+    public void zhibaaResp(String roomId, String playerId, Integer cardId) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.zhibaaResp(g, seatOf(g, playerId), cardId);
+        }
+    }
+
+    /** 势邓艾【屯田】：消耗蓄力点并让目标获得红桃牌 */
+    public void shiTuntian(String roomId, String playerId, Integer consumed, List<Integer> targets) {
+        if (consumed == null) throw new IllegalArgumentException("请选择消耗的蓄力点");
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.shiTuntian(g, seatOf(g, playerId), consumed, targets);
+        }
+    }
+
+    /** 势邓艾【急袭】：弃当前回合角色一张牌并使用虚拟【顺手牵羊】 */
+    public void shiJixi(String roomId, String playerId, Integer costCardId, List<Integer> targets) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.shiJixi(g, seatOf(g, playerId), costCardId, targets);
+        }
+    }
+
+    /** 张昭张纮【直谏】：装备牌置入其他角色装备区 */
+    public void zhijian(String roomId, String playerId, Integer cardId, Integer targetSeat) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.zhijian(g, seatOf(g, playerId), cardId, targetSeat);
+        }
+    }
+
+    /** 张昭张纮【固政】：选择返还的牌 */
+    public void guzheng(String roomId, String playerId, Integer cardId) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.guzheng(g, seatOf(g, playerId), cardId);
+        }
+    }
+
+    /** 左慈【化身】：选择 / 保持亮出的化身牌 */
+    public void huashen(String roomId, String playerId, String general) {
+        huashen(roomId, playerId, general, null);
+    }
+
+    public void huashen(String roomId, String playerId, String general, String skill) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.huashen(g, seatOf(g, playerId), general, skill);
+        }
+    }
+
+    /** 斗地主：农民阵亡奖励 */
+    public void farmerReward(String roomId, String playerId, Boolean draw) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.farmerReward(g, seatOf(g, playerId), Boolean.TRUE.equals(draw));
+        }
+    }
+
+    /** 左慈【新生】：是否将游戏外武将牌置入化身牌堆 */
+    public void xinsheng(String roomId, String playerId, Boolean active) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.xinsheng(g, seatOf(g, playerId), Boolean.TRUE.equals(active));
+        }
+    }
+
+    /** 严颜【拒战】：回答阳 / 阴询问 */
+    public void juzhan(String roomId, String playerId, Boolean active) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.juzhan(g, seatOf(g, playerId), Boolean.TRUE.equals(active));
+        }
+    }
+
+    /** 神·张角【三首】：是否亮牌防止伤害 */
+    public void sanshao(String roomId, String playerId, Boolean active) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.sanshao(g, seatOf(g, playerId), Boolean.TRUE.equals(active));
+        }
+    }
+
+    /** 神·张角【肆军】：准备阶段是否发动 */
+    public void sijun(String roomId, String playerId, Boolean active) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.sijun(g, seatOf(g, playerId), Boolean.TRUE.equals(active));
+        }
+    }
+
+    /** 神·张角【天劫】：选择至多三名角色 */
+    public void tianjie(String roomId, String playerId, java.util.List<Integer> targets) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.tianjie(g, seatOf(g, playerId), targets);
+        }
+    }
+
+    /** 族荀采【烈誓】：主动选择一项并指定目标 */
+    public void lieshi(String roomId, String playerId, Integer option, Integer targetSeat) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.lieshi(g, seatOf(g, playerId), option == null ? 0 : option, targetSeat);
+        }
+    }
+
+    /** 族荀采【烈誓】：被指定角色选择另一项 */
+    public void lieshiOther(String roomId, String playerId, Integer option) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.lieshiOther(g, seatOf(g, playerId), option == null ? 0 : option);
+        }
+    }
+
+    /** 族荀采【蹈节】：失去体力 / 锁定技，令同族角色获得此牌 */
+    public void daojie(String roomId, String playerId, String loseSkill, Integer targetSeat) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.daojie(g, seatOf(g, playerId), loseSkill, targetSeat);
+        }
+    }
+
+    /** 族钟琰【观骨】：开始观看（viewCount 为选择观看的张数，1~4） */
+    public void guangu(String roomId, String playerId, Integer targetSeat, Integer viewCount) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.guangu(g, seatOf(g, playerId), targetSeat, viewCount);
+        }
+    }
+
+    /** 族钟琰【观骨】：选择一张观看牌 */
+    public void guanguChoose(String roomId, String playerId, Integer cardId) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.guanguChoose(g, seatOf(g, playerId), cardId);
+        }
+    }
+
+    /** 族钟琰【保族】：是否发动 */
+    public void baozu(String roomId, String playerId, Boolean active) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.baozu(g, seatOf(g, playerId), Boolean.TRUE.equals(active));
+        }
+    }
+
+    /** 族荀淑【神君】：选择牌名和目标 */
+    public void shenjun(String roomId, String playerId, String name, Integer targetSeat) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.shenjun(g, seatOf(g, playerId), name, targetSeat);
+        }
+    }
+
+    /** 族王淩【驳龙】：开始 */
+    public void bolong(String roomId, String playerId, Integer targetSeat) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.bolong(g, seatOf(g, playerId), targetSeat);
+        }
+    }
+
+    /** 族王淩【驳龙】：目标选择 */
+    public void bolongChoice(String roomId, String playerId, Integer option) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.bolongChoice(g, seatOf(g, playerId), option);
+        }
+    }
+
+    /** 族王淩【驳龙】：发动者交牌 */
+    public void bolongGive(String roomId, String playerId, Integer cardId) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.bolongGive(g, seatOf(g, playerId), cardId);
+        }
+    }
+
+    /** 族王淩【驳龙】：目标交牌 */
+    public void bolongTake(String roomId, String playerId, java.util.List<Integer> cardIds) {
+        Game g = mustGet(roomId);
+        synchronized (g) {
+            GameEngine.bolongTake(g, seatOf(g, playerId), cardIds);
+        }
+    }
+
     /** 姜维【志继】：选择回复体力或摸牌，然后减体力上限并获得观星 */
     public void zhiji(String roomId, String playerId, Integer option) {
         if (option == null) throw new IllegalArgumentException("【志继】请选择一项");
@@ -1206,7 +1443,7 @@ public class RoomService {
             if (!hideGeneral) {
                 pv.setGeneral(p.getGeneral());
                 pv.setGender(p.getGender());
-                pv.setKingdom(GeneralInfo.kingdomOf(p.getGeneral()));
+                pv.setKingdom(GeneralInfo.kingdomOf(p));
             }
             pv.setGeneralPicked(p.isGeneralPicked());
             // 候选武将只给本人看
@@ -1294,6 +1531,35 @@ public class RoomService {
             pv.setTiaoxinUsed(p.isTiaoxinUsed());
             pv.setTiaoxinInRange(me != null && me.isAlive() && p.isAlive()
                     && GameEngine.inAttackRange(g, p, me));
+            pv.setFangquanSkipped(p.isFangquanSkipped());
+            pv.setRuoyuUsed(p.isRuoyuUsed());
+            pv.setHunziUsed(p.isHunziUsed());
+            pv.setZhibaaUsed(p.isZhibaaUsed());
+            pv.setShiCharge(p.getShiCharge());
+            pv.setShiChargeMax(p.getShiChargeMax());
+            pv.setShiTuntianUsed(p.isShiTuntianUsed());
+            // 左慈：亮出的化身牌与获得的技能公开；具体化身牌列表只有本人可见
+            pv.setHuashenCount(p.getHuashenCards().size());
+            pv.setHuashenRevealed(p.getHuashenRevealed());
+            pv.setHuashenSkill(p.getHuashenSkill() == null ? null : p.getHuashenSkill().getCn());
+            if (me != null && me.getSeat() == p.getSeat()) {
+                pv.setHuashenCards(new ArrayList<>(p.getHuashenCards()));
+            }
+            pv.setJuzhanYang(p.isJuzhanYang());
+            pv.setHuangMarks(p.getHuangMarks());
+            pv.setLieshiUsed(p.isLieshiUsed());
+            pv.setDaojieUsed(p.isDaojieUsed());
+            pv.setGuanguUsed(p.isGuanguUsed());
+            pv.setGuanguYang(p.isGuanguYang());
+            pv.setGuanguViewed(p.getGuanguViewed());
+            // 啸咏「首出」展示：仅自己的回合下发首出字数（与奇谋同口径），其他时刻为空
+            pv.setUsedNameLengths(g.getCurrent() == p.getSeat()
+                    ? new ArrayList<>(p.getUsedNameLengths()) : new ArrayList<>());
+            pv.setBaozuUsed(p.isBaozuUsed());
+            pv.setShenjunCount(p.getShenjunCards().size());
+            pv.setShenjunNames(new ArrayList<>(p.getShenjunNames()));
+            pv.setShenjunUsed(p.isShenjunUsed());
+            pv.setBolongUsed(p.isBolongUsed());
             // 奇谋的距离/出杀加成只在发动当回合、且仍是自己回合时生效
             pv.setQimouX(p.getQimouRound() == g.getRound() && g.getCurrent() == p.getSeat()
                     ? p.getQimouX() : 0);
@@ -1348,6 +1614,12 @@ public class RoomService {
             pv.setOptions(hideNullify ? new ArrayList<>() : new ArrayList<>(pd.getOptions()));
             pv.setStarOptions(new ArrayList<>(pd.getStarOptions()));
             pv.setSeatOptions(new ArrayList<>(pd.getSeatOptions()));
+            pv.setGeneralOptions(new ArrayList<>(pd.getGeneralOptions()));
+            pv.setCurrentGeneral(pd.getCurrentGeneral());
+            pv.setGeneralSkillOptions(new java.util.LinkedHashMap<>(pd.getGeneralSkillOptions()));
+            pv.setDamageAmount(pd.getDamageAmount());
+            pv.setDamageElement(pd.getDamageElement());
+            pv.setSkillOptions(new ArrayList<>(pd.getSkillOptions()));
             pv.setSourceSeat(pd.getSourceSeat());
             pv.setTargetSeat(pd.getTargetSeat());
             pv.setDeclaredType(pd.getDeclaredType());

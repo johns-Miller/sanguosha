@@ -102,6 +102,53 @@ public class Game {
     private LeijiState leijiState;
     /** 濒死结算打断的群体响应队列，救完继续 */
     private Pending resumePending;
+    /** 刘禅【放权】：排队等待结算的额外回合座位 */
+    private List<Integer> extraTurnSeats = new ArrayList<>();
+    /** 刘禅【放权】：额外回合结束后，从哪个座位继续正常回合（-1 表示无） */
+    private int extraTurnReturnSeat = -1;
+    /** 主公技【激将】：正在等待蜀势力角色打【杀】的上下文 */
+    private JijiangCtx jijiang;
+    /** 势邓艾【屯田】：上一次结算后各座位的「非伤害牌」id 快照 */
+    private java.util.Map<Integer, java.util.Set<Integer>> lastKnownShiCards = new java.util.HashMap<>();
+    /** 势邓艾【急袭】：本回合势邓艾使用牌指定过的其他角色座位 */
+    private java.util.Map<Integer, java.util.Set<Integer>> shiJixiTargets = new java.util.HashMap<>();
+    /** 势邓艾【急袭】：本回合已经询问过急袭的势邓艾座位 */
+    private java.util.Set<Integer> shiJixiAsked = new java.util.HashSet<>();
+    /** 张昭张纮【固政】：本次弃牌阶段当前角色弃置的手牌 */
+    private java.util.List<Card> discardPhaseCards = new java.util.ArrayList<>();
+    /** 张昭张纮【固政】：上述弃牌阶段属于哪个座位 */
+    private int discardPhaseSeat = -1;
+    /** 急袭的虚拟【顺手牵羊】：多目标续跑上下文 */
+    private ShunshouCtx shunshouCtx;
+    /** 急袭结算完后是否要继续结束回合 */
+    private boolean jixiEndPhase = false;
+    /** 本回合牌堆是否洗过牌（神·张角【天劫】） */
+    private boolean deckShuffledThisTurn = false;
+    /** 本回合已经使用过的牌类型（神·张角【三首】） */
+    private java.util.Set<com.sgs.model.CardType> usedCardTypesThisTurn = new java.util.HashSet<>();
+    /** 已经询问过【天劫】的神·张角座位 */
+    private java.util.Set<Integer> tianjieAskedSeats = new java.util.HashSet<>();
+    /** 【天劫】待造成伤害的目标队列 */
+    private java.util.List<Integer> tianjieQueue = new java.util.ArrayList<>();
+    /** 【天劫】伤害结算完后是否继续结束阶段 */
+    private boolean tianjieEndPhase = false;
+    /** 【天劫】伤害来源座位 */
+    private int tianjieSourceSeat = -1;
+    /** 族荀淑【神君】：在出牌阶段结束时等待神君使用，answer 后继续弃牌阶段 */
+    private int shenjunEndPlaySeat = -1;
+    /** 族荀淑【神君】：把 X 张神君牌当 X 张【杀】逐张结算的队列 */
+    private int shenjunShaRemaining = 0;
+    private int shenjunShaTarget = -1;
+    private int shenjunShaOldCurrent = -1;
+    private int shenjunShaEndSeat = -1;
+    private boolean shenjunShaTemp = false;
+    private CardType shenjunShaType = CardType.SHA;
+    /** 族荀淑【神君】：是否有进行中的「X 张神君牌当 X 张杀」队列；防止空队列误清 shenjunEndPlaySeat */
+    private boolean shenjunShaActive = false;
+    /** 【烈誓】主动选项结算后延迟到安全结算点再询问另一项 */
+    private int lieshiOtherSeat = -1;
+    private int lieshiSourceSeat = -1;
+    private java.util.List<Integer> lieshiOtherOptions = new java.util.ArrayList<>();
     /** 正在询问无懈可击的锦囊 */
     private NullifyState nullify;
     /** 方天画戟多目标杀被打断时的待结算队列 */

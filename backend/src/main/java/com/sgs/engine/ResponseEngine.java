@@ -426,13 +426,15 @@ final class ResponseEngine {
             case TIANXIANG, TIANXIANG_CHOICE, LIULI, GUANXING, GUIDAO, LEIJI, LIANYING, GANGLIE,
                     GANGLIE_CHOICE, LIEREN, LIEREN_RESP, TUXI, SHELIE, GONGXIN, YIJI, LUOYI,
                     QIXING_INIT, QIXING_REPLACE, FANJIAN_SUIT, PICK_CARD,
-                    LVXIN_CHOICE, YAOWU, MULLIGAN, DIZHU_BID,
+                    LVXIN_CHOICE, YAOWU, MULLIGAN, DIZHU_BID, FARMER_REWARD,
                     XIONGMU_START, XIONGMU_PUT, JIUFA_START, JIUFA_PICK,
                     SHENSU, SHENSU_TARGET, JUSHOU, JUSHOU_CHOICE, JIEWEI,
                     DUANMAI, FENJI, CONGJIAN, KUANGGU,
                     SHUANGXIONG, BENGKUI, BAONUE, FEIYANG, ZHIJI,
                     HAOSHI, QIAOBIAN, QIAOBIAN_TAKE, QIAOBIAN_MOVE, TUNTIAN,
-                    YINGHUN, ZAIQI, JIANDU, LUANWU -> true;
+                    YINGHUN, ZAIQI, JIANDU, LUANWU, SHI_JIXI, GUZHENG,
+                    SANSHAO, SIJUN, TIANJIE, LIESHI_OTHER, DAOJIE,
+                    GUANGU, SHENJUN, BAOZU, BOLONG, BOLONG_GIVE, BOLONG_TAKE -> true;
             default -> false;
         };
     }
@@ -458,6 +460,7 @@ final class ResponseEngine {
             case YAOWU -> yaowu(g, seat, 2);
             case MULLIGAN -> mulligan(g, seat, false);
             case DIZHU_BID -> GameEngine.bid(g, seat, 0);
+            case FARMER_REWARD -> GameEngine.farmerReward(g, seat, true);
             case JIUFA_START -> jiufaStart(g, seat, false);
             case JIUFA_PICK -> jiufaPick(g, seat, null);
             case XIONGMU_START -> xiongmStart(g, seat, false);
@@ -494,6 +497,29 @@ final class ResponseEngine {
             case QIAOBIAN_TAKE -> GameEngine.qiaobianTake(g, seat, List.of());
             case QIAOBIAN_MOVE -> GameEngine.qiaobianMove(g, seat, null, null);
             case TUNTIAN -> GameEngine.tuntian(g, seat, false);
+            case SHI_JIXI -> GameEngine.shiJixi(g, seat, null, null);
+            case GUZHENG -> GameEngine.guzheng(g, seat, null);
+            case SANSHAO -> GameEngine.sanshao(g, seat, false);
+            case SIJUN -> GameEngine.sijun(g, seat, false);
+            case TIANJIE -> GameEngine.tianjie(g, seat, java.util.List.of());
+            case LIESHI_OTHER -> GameEngine.lieshiOther(g, seat, 1);
+            case DAOJIE -> GameEngine.daojie(g, seat, null,
+                    pd.getSeatOptions().isEmpty() ? null : pd.getSeatOptions().get(0));
+            case GUANGU -> GameEngine.guanguChoose(g, seat, null);
+            case SHENJUN -> GameEngine.shenjun(g, seat, null, null);
+            case BAOZU -> GameEngine.baozu(g, seat, false);
+            case BOLONG -> {
+                Player src = g.playerAt(pd.getSourceSeat());
+                GameEngine.bolongChoice(g, seat,
+                        src == null || src.getHand().isEmpty() ? 2 : 1);
+            }
+            case BOLONG_GIVE -> {
+                Player src = g.playerAt(seat);
+                Card first = src == null || src.getHand().isEmpty() ? null
+                        : src.getHand().get(0);
+                GameEngine.bolongGive(g, seat, first == null ? null : first.getId());
+            }
+            case BOLONG_TAKE -> GameEngine.bolongTake(g, seat, java.util.List.of());
             default -> throw new IllegalArgumentException(skillAskHint(pd));
         }
     }
@@ -515,6 +541,7 @@ final class ResponseEngine {
             case YAOWU -> "这是【耀武】的选择询问：请在面板里选「回复 1 点体力」或「摸 1 张牌」";
             case MULLIGAN -> "这是开局换牌询问：请在面板里点「重新换牌」或「保留手牌」";
             case DIZHU_BID -> "这是斗地主【叫分抢地主】询问：请在面板里选择 0（不叫）/ 1 / 2 / 3 分";
+            case FARMER_REWARD -> "这是斗地主农民阵亡奖励询问：请在面板里选择「摸两张牌」或「回复 1 点体力」";
             case JIUFA_START -> "这是【九伐】的发动询问：请在面板里点「发动九伐」或「放弃」";
             case JIUFA_PICK -> "这是【九伐】的选牌询问：请在面板里点选一张点数重复的牌";
             case XIONGMU_START -> "这是【雄幕】的发动询问：请在面板里点「发动雄幕」或「放弃」";

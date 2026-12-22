@@ -3,7 +3,9 @@ package com.sgs.model;
 import lombok.Data;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Data
 public class Player {
@@ -232,6 +234,98 @@ public class Player {
     private boolean tiaoxinUsed = false;
     /** 姜维【志继】：觉醒技是否已发动（整局永久） */
     private boolean zhijiUsed = false;
+
+    // ---- 刘禅 ----
+    /** 刘禅【放权】：本回合是否已经询问过跳过出牌阶段 */
+    private boolean fangquanAsked = false;
+    /** 刘禅【放权】：本回合是否跳过了出牌阶段 */
+    private boolean fangquanSkipped = false;
+    /** 刘禅【若愚】：觉醒技是否已发动（整局永久） */
+    private boolean ruoyuUsed = false;
+
+    // ---- 孙策 / 制霸 ----
+    /** 孙策【魂姿】：觉醒技是否已发动（整局永久） */
+    private boolean hunziUsed = false;
+    /** 制霸：该吴势力角色本出牌阶段是否已发动过 */
+    private boolean zhibaaUsed = false;
+
+    // ---- 势邓艾 ----
+    /** 势邓艾【屯田】：当前蓄力点 */
+    private int shiCharge = 0;
+    /** 势邓艾【屯田】：蓄力点上限，初始 0 */
+    private int shiChargeMax = 0;
+    /** 势邓艾【屯田】：本出牌阶段是否已经发动过 */
+    private boolean shiTuntianUsed = false;
+
+    // ---- 左慈 / 严颜 ----
+    /** 左慈【化身】：拥有的化身牌（武将名） */
+    private List<String> huashenCards = new ArrayList<>();
+    /** 左慈【化身】：当前亮出的化身牌 */
+    private String huashenRevealed;
+    /** 左慈【化身】：从当前化身牌获得的技能 */
+    private Skill huashenSkill;
+    /** 左慈【化身】：本回合开始时是否已经询问过更改 */
+    private boolean huashenStartAsked = false;
+    /** 左慈【化身】：本回合结束时是否已经询问过更改 */
+    private boolean huashenEndAsked = false;
+    /** 左慈【新生】：排队等待结算的受伤点数 */
+    private int xinshengPending = 0;
+    /** 严颜【拒战】：true=阳，false=阴 */
+    private boolean juzhanYang = true;
+    /** 严颜【拒战】：本回合不能使用牌指定的角色座位 */
+    private java.util.Set<Integer> juzhanBlockedTargets = new java.util.HashSet<>();
+    /** 严颜【拒战】：上述限制所属的回合键 */
+    private int juzhanBlockTurn = -1;
+
+    // ---- 神·张角 ----
+    /** 神·张角【异兆】：「黄」标记数量 */
+    private int huangMarks = 0;
+    /** 神·张角【异兆】：上一次结算时的非伤害牌 / 全部牌 id 快照 */
+    private java.util.Set<Integer> huangKnownCards = new java.util.HashSet<>();
+    /** 神·张角【异兆】：已经因「使用 / 打出」计过数的牌 id，避免弃牌时重复计数 */
+    private java.util.Set<Integer> huangUsedCards = new java.util.HashSet<>();
+    /** 神·张角【肆军】：本回合准备阶段是否已询问 */
+    private boolean sijunAsked = false;
+
+    // ---- 族荀采 ----
+    /** 族荀采【烈誓】：本出牌阶段是否已发动 */
+    private boolean lieshiUsed = false;
+    /** 族荀采【点盏】：已触发的轮次 */
+    private int dianzhanRound = -1;
+    /** 族荀采【点盏】：本轮已经使用过的花色 */
+    private java.util.Set<String> dianzhanSuits = new java.util.HashSet<>();
+    /** 族荀采【蹈节】：本回合是否已触发 */
+    private boolean daojieUsed = false;
+
+    // ---- 族钟琰 ----
+    /** 族钟琰【观骨】：本出牌阶段是否已发动 */
+    private boolean guanguUsed = false;
+    /** 族钟琰【观骨】：true=阳（看牌堆），false=阴（看手牌） */
+    private boolean guanguYang = true;
+    /** 族钟琰【观骨】：上次观看的牌数，供【啸咏】使用 */
+    private int guanguViewed = 0;
+    /** 族钟琰【啸咏】展示：本回合已「使用」过的牌名字数集合（回合开始清空） */
+    private Set<Integer> usedNameLengths = new HashSet<>();
+    /** 族钟琰【啸咏】：本回合已经触发过的回合键（-1 表示未触发） */
+    private int xiaoyongTurnKey = -1;
+    /** 族钟琰【保族】：限定技是否已发动 */
+    private boolean baozuUsed = false;
+
+    // ---- 族荀淑 ----
+    /** 族荀淑【神君】：已标记为「神君」的手牌 id */
+    private java.util.Set<Integer> shenjunCards = new java.util.HashSet<>();
+    /** 族荀淑【神君】：已标记的牌名（中文） */
+    private java.util.Set<String> shenjunNames = new java.util.LinkedHashSet<>();
+    /** 族荀淑【神君】：本阶段是否已经使用过神君牌 */
+    private boolean shenjunUsed = false;
+    /** 族荀淑【八龙】：上一次记录的体力值 */
+    private int balongHpLast = -1;
+    /** 族荀淑【八龙】：本回合已经检查过的回合键 */
+    private int balongTurnKey = -1;
+
+    // ---- 族王淩 ----
+    /** 族王淩【驳龙】：本出牌阶段是否已发动 */
+    private boolean bolongUsed = false;
 
     // ---- 孙坚 / 孟获 / 庞德 / 贾诩 ----
     /** 贾诩【乱武】：限定技是否已发动 */

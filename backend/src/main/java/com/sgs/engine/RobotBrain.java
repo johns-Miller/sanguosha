@@ -37,8 +37,10 @@ public final class RobotBrain {
             SHUANGXIONG, BENGKUI, BAONUE, FEIYANG, ZHIJI,
             YINGHUN, ZAIQI, JIANDU, LUANWU, XINGSHANG, FANGZHU, SONGWEI,
             HAOSHI, HAOSHI_GIVE, DIMENG, QIAOBIAN, QIAOBIAN_TAKE, QIAOBIAN_MOVE,
-            TUNTIAN, JIXI,
-            DIZHU_BID
+            TUNTIAN, JIXI, XIANGLE, FANGQUAN, FANGQUAN_END, JIJIANG,
+            ZHIBAA, ZHIBAA_ACCEPT, ZHIBAA_RESP, SHI_JIXI, GUZHENG,
+            HUASHEN, XINSHENG, JUZHAN, SANSHAO, SIJUN, TIANJIE, LIESHI_OTHER, DAOJIE,
+            GUANGU, SHENJUN, BAOZU, BOLONG, BOLONG_GIVE, BOLONG_TAKE, DIZHU_BID, FARMER_REWARD
         }
 
         private final Kind kind;
@@ -242,9 +244,59 @@ public final class RobotBrain {
                 // 邓艾【急袭】：cardId = 【田】，targets 第一个元素 = 目标
                 case JIXI -> GameEngine.jixi(g, seat, cardId,
                         targets == null || targets.isEmpty() ? null : targets.get(0));
+                // 刘禅【享乐】：cardId 为空表示不弃基本牌
+                case XIANGLE -> GameEngine.xiangle(g, seat, cardId);
+                // 刘禅【放权】：targets 第一个元素 1 = 跳过出牌阶段
+                case FANGQUAN -> GameEngine.fangquan(g, seat,
+                        targets != null && !targets.isEmpty() && targets.get(0) == 1);
+                // 刘禅【放权】：cardId 为空表示放弃；targets 第一个元素为目标
+                case FANGQUAN_END -> GameEngine.fangquanEnd(g, seat, cardId,
+                        targets == null || targets.isEmpty() ? null : targets.get(0));
+                // 主公技【激将】：cardId = 蜀势力角色打出的【杀】；targets = 出牌阶段目标
+                case JIJIANG -> GameEngine.jijiang(g, seat, cardId, targets);
+                // 孙策【制霸】：cardId = 吴势力拼点牌
+                case ZHIBAA -> GameEngine.zhibaa(g, seat, cardId);
+                // 孙策【制霸】：targets 第一个元素 1 = 接受
+                case ZHIBAA_ACCEPT -> GameEngine.zhibaaAccept(g, seat,
+                        targets != null && !targets.isEmpty() && targets.get(0) == 1);
+                // 孙策【制霸】：cardId = 孙策的拼点牌
+                case ZHIBAA_RESP -> GameEngine.zhibaaResp(g, seat, cardId);
+                // 势邓艾【急袭】
+                case SHI_JIXI -> GameEngine.shiJixi(g, seat, cardId,
+                        targets == null ? List.of() : targets);
+                // 张昭张纮【固政】
+                case GUZHENG -> GameEngine.guzheng(g, seat, cardId);
+                // 左慈【化身】/【新生】
+                case HUASHEN -> GameEngine.huashen(g, seat, general);
+                case XINSHENG -> GameEngine.xinsheng(g, seat,
+                        targets != null && !targets.isEmpty() && targets.get(0) == 1);
+                // 严颜【拒战】
+                case JUZHAN -> GameEngine.juzhan(g, seat,
+                        targets != null && !targets.isEmpty() && targets.get(0) == 1);
+                case SANSHAO -> GameEngine.sanshao(g, seat,
+                        targets != null && !targets.isEmpty() && targets.get(0) == 1);
+                case SIJUN -> GameEngine.sijun(g, seat,
+                        targets != null && !targets.isEmpty() && targets.get(0) == 1);
+                case TIANJIE -> GameEngine.tianjie(g, seat, targets == null ? List.of() : targets);
+                case LIESHI_OTHER -> GameEngine.lieshiOther(g, seat,
+                        targets == null || targets.isEmpty() ? 1 : targets.get(0));
+                case DAOJIE -> GameEngine.daojie(g, seat, null,
+                        targets == null || targets.isEmpty() ? null : targets.get(0));
+                case GUANGU -> GameEngine.guanguChoose(g, seat, cardId);
+                case SHENJUN -> GameEngine.shenjun(g, seat, general,
+                        targets == null || targets.isEmpty() ? null : targets.get(0));
+                case BAOZU -> GameEngine.baozu(g, seat, true);
+                case BOLONG -> GameEngine.bolongChoice(g, seat,
+                        targets == null || targets.isEmpty() ? 1 : targets.get(0));
+                case BOLONG_GIVE -> GameEngine.bolongGive(g, seat,
+                        targets == null || targets.isEmpty() ? null : targets.get(0));
+                case BOLONG_TAKE -> GameEngine.bolongTake(g, seat, List.of());
                 // 斗地主叫分：targets 第一个元素是 0/1/2/3
                 case DIZHU_BID -> GameEngine.bid(g, seat,
                         targets == null || targets.isEmpty() ? 0 : targets.get(0));
+                // 斗地主农民奖励：targets 第一个元素为 1 表示摸两张牌，否则回血
+                case FARMER_REWARD -> GameEngine.farmerReward(g, seat,
+                        targets != null && !targets.isEmpty() && targets.get(0) == 1);
             }
         }
 
@@ -271,6 +323,12 @@ public final class RobotBrain {
     private static Move guanxing(Player p, List<Integer> topOrder, List<Integer> bottomOrder) {
         return new Move(Move.Kind.GUANXING, p.getSeat(), p.getPlayerId(), null, null,
                 null, topOrder, bottomOrder);
+    }
+
+    /** 斗地主农民奖励：draw=true 摸两张牌，false 回复 1 点体力 */
+    private static Move farmerReward(Player p, boolean draw) {
+        return new Move(Move.Kind.FARMER_REWARD, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, List.of(draw ? 1 : 0));
     }
 
     /** 斗地主叫分：targets 第一个元素是分数 */
@@ -472,6 +530,121 @@ public final class RobotBrain {
     private static Move tuntian(Player p, boolean active) {
         return new Move(Move.Kind.TUNTIAN, p.getSeat(), p.getPlayerId(), null, null,
                 null, null, List.of(active ? 1 : 0));
+    }
+
+    private static Move xiangle(Player p, Integer cardId) {
+        return new Move(Move.Kind.XIANGLE, p.getSeat(), p.getPlayerId(), null, null,
+                cardId, null, null);
+    }
+
+    private static Move fangquan(Player p, boolean skip) {
+        return new Move(Move.Kind.FANGQUAN, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, List.of(skip ? 1 : 0));
+    }
+
+    private static Move fangquanEnd(Player p, Integer cardId, Integer targetSeat) {
+        return new Move(Move.Kind.FANGQUAN_END, p.getSeat(), p.getPlayerId(), null, null,
+                cardId, null, targetSeat == null ? null : List.of(targetSeat));
+    }
+
+    private static Move jijiang(Player p, Integer cardId, List<Integer> targets) {
+        return new Move(Move.Kind.JIJIANG, p.getSeat(), p.getPlayerId(), null, null,
+                cardId, null, targets);
+    }
+
+    private static Move zhibaa(Player p, Integer cardId) {
+        return new Move(Move.Kind.ZHIBAA, p.getSeat(), p.getPlayerId(), null, null,
+                cardId, null, null);
+    }
+
+    private static Move zhibaaAccept(Player p, boolean accept) {
+        return new Move(Move.Kind.ZHIBAA_ACCEPT, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, List.of(accept ? 1 : 0));
+    }
+
+    private static Move zhibaaResp(Player p, Integer cardId) {
+        return new Move(Move.Kind.ZHIBAA_RESP, p.getSeat(), p.getPlayerId(), null, null,
+                cardId, null, null);
+    }
+
+    private static Move shiJixi(Player p, Integer costCardId, List<Integer> targets) {
+        return new Move(Move.Kind.SHI_JIXI, p.getSeat(), p.getPlayerId(), null, null,
+                costCardId, null, targets);
+    }
+
+    private static Move guzheng(Player p, Integer cardId) {
+        return new Move(Move.Kind.GUZHENG, p.getSeat(), p.getPlayerId(), null, null,
+                cardId, null, null);
+    }
+
+    private static Move huashen(Player p, String general) {
+        return new Move(Move.Kind.HUASHEN, p.getSeat(), p.getPlayerId(), general, null,
+                null, null, null);
+    }
+
+    private static Move xinsheng(Player p, boolean active) {
+        return new Move(Move.Kind.XINSHENG, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, java.util.List.of(active ? 1 : 0));
+    }
+
+    private static Move juzhan(Player p, boolean active) {
+        return new Move(Move.Kind.JUZHAN, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, java.util.List.of(active ? 1 : 0));
+    }
+
+    private static Move sanshao(Player p, boolean active) {
+        return new Move(Move.Kind.SANSHAO, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, java.util.List.of(active ? 1 : 0));
+    }
+
+    private static Move sijun(Player p, boolean active) {
+        return new Move(Move.Kind.SIJUN, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, java.util.List.of(active ? 1 : 0));
+    }
+
+    private static Move tianjie(Player p, java.util.List<Integer> targets) {
+        return new Move(Move.Kind.TIANJIE, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, targets);
+    }
+
+    private static Move lieshiOther(Player p, int option) {
+        return new Move(Move.Kind.LIESHI_OTHER, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, java.util.List.of(option));
+    }
+
+    private static Move daojie(Player p, Integer targetSeat) {
+        return new Move(Move.Kind.DAOJIE, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, targetSeat == null ? new java.util.ArrayList<>() : java.util.List.of(targetSeat));
+    }
+
+    private static Move guangu(Player p, Integer cardId) {
+        return new Move(Move.Kind.GUANGU, p.getSeat(), p.getPlayerId(), null, null,
+                cardId, null, null);
+    }
+
+    private static Move shenjun(Player p, String name, Integer targetSeat) {
+        return new Move(Move.Kind.SHENJUN, p.getSeat(), p.getPlayerId(), null, name,
+                null, null, targetSeat == null ? new java.util.ArrayList<>() : java.util.List.of(targetSeat));
+    }
+
+    private static Move baozu(Player p) {
+        return new Move(Move.Kind.BAOZU, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, new java.util.ArrayList<>());
+    }
+
+    private static Move bolong(Player p, int option) {
+        return new Move(Move.Kind.BOLONG, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, java.util.List.of(option));
+    }
+
+    private static Move bolongGive(Player p, Integer cardId) {
+        return new Move(Move.Kind.BOLONG_GIVE, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, cardId == null ? new java.util.ArrayList<>() : java.util.List.of(cardId));
+    }
+
+    private static Move bolongTake(Player p) {
+        return new Move(Move.Kind.BOLONG_TAKE, p.getSeat(), p.getPlayerId(), null, null,
+                null, null, new java.util.ArrayList<>());
     }
 
     private static Move feiyang(Player p, Integer judgeCardId, List<Integer> cardIds) {
@@ -1230,6 +1403,10 @@ public final class RobotBrain {
             if (pd.getType() == Pending.Type.DIZHU_BID) {
                 return bid(who, chooseBidScore(who, pd));
             }
+            if (pd.getType() == Pending.Type.FARMER_REWARD) {
+                // 满血摸牌，受伤回血
+                return farmerReward(who, !who.isWounded());
+            }
             if (pd.getType() == Pending.Type.XIONGMU_START) {
                 return xiongmStart(who, true);
             }
@@ -1368,6 +1545,103 @@ public final class RobotBrain {
             }
             if (pd.getType() == Pending.Type.TUNTIAN) {
                 return tuntian(who, true);
+            }
+            if (pd.getType() == Pending.Type.XIANGLE) {
+                Player target = g.playerAt(pd.getTargetSeat());
+                RoleRead rr = RoleRead.of(g, who);
+                boolean enemy = target != null && rr.isEnemy(g, target);
+                if (!enemy) return xiangle(who, null);
+                Card cost = who.getHand().stream()
+                        .filter(c -> c.getShowType().isBasic())
+                        .min(Comparator.comparingInt((Card c) -> valueOf(c.getType())))
+                        .orElse(null);
+                return xiangle(who, cost == null ? null : cost.getId());
+            }
+            if (pd.getType() == Pending.Type.FANGQUAN) {
+                // 手牌少 / 没有可出的牌时跳过出牌阶段，把机会让给队友
+                boolean hasPlayable = who.getHand().stream().anyMatch(c ->
+                        c.getType().isSha() || c.getType() == CardType.JUEDOU
+                                || c.getType() == CardType.WUZHONG
+                                || c.getType() == CardType.TAOYUAN);
+                return fangquan(who, !hasPlayable || who.getHand().size() <= 2);
+            }
+            if (pd.getType() == Pending.Type.FANGQUAN_END) {
+                RoleRead rr = RoleRead.of(g, who);
+                Player best = null;
+                for (Integer s : pd.getSeatOptions()) {
+                    Player t = g.playerAt(s);
+                    if (t == null || !t.isAlive() || rr.isEnemy(g, t)) continue;
+                    if (best == null || t.getHandCount() < best.getHandCount()) best = t;
+                }
+                if (best == null) return fangquanEnd(who, null, null);
+                Card cost = who.getHand().stream()
+                        .min(Comparator.comparingInt((Card c) -> valueOf(c.getType())))
+                        .orElse(null);
+                return cost == null ? fangquanEnd(who, null, null)
+                        : fangquanEnd(who, cost.getId(), best.getSeat());
+            }
+            if (pd.getType() == Pending.Type.JIJIANG) {
+                Player lord = g.playerAt(pd.getSourceSeat());
+                boolean ally = lord != null && !RoleRead.of(g, who).isEnemy(g, lord);
+                if (!ally) return jijiang(who, null, null);
+                Integer id = pd.getOptions().isEmpty() ? null : pd.getOptions().get(0);
+                return jijiang(who, id, null);
+            }
+            if (pd.getType() == Pending.Type.ZHIBAA_ACCEPT) {
+                Player asker = g.playerAt(pd.getSourceSeat());
+                boolean enemy = asker != null && RoleRead.of(g, who).isEnemy(g, asker);
+                return zhibaaAccept(who, !enemy);
+            }
+            if (pd.getType() == Pending.Type.ZHIBAA_RESP) {
+                Card best = biggestPoint(who);
+                return zhibaaResp(who, best == null ? null : best.getId());
+            }
+            if (pd.getType() == Pending.Type.SHI_JIXI) {
+                Player current = g.playerAt(pd.getSourceSeat());
+                if (current == null) return shiJixi(who, null, null);
+                List<Integer> chosen = new java.util.ArrayList<>();
+                RoleRead rr = RoleRead.of(g, who);
+                for (Integer s : pd.getSeatOptions()) {
+                    Player t = g.playerAt(s);
+                    if (t != null && t.isAlive() && rr.isEnemy(g, t)) chosen.add(s);
+                }
+                if (chosen.isEmpty()) return shiJixi(who, null, null);
+                Card cost = pd.getRevealedCards() == null ? null
+                        : pd.getRevealedCards().stream()
+                        .min(Comparator.comparingInt((Card c) -> valueOf(c.getType()))).orElse(null);
+                Integer costId = cost != null ? cost.getId()
+                        : (!current.getHand().isEmpty() ? -1 : null);
+                return costId == null ? shiJixi(who, null, null)
+                        : shiJixi(who, costId, chosen);
+            }
+            if (pd.getType() == Pending.Type.GUZHENG) {
+                Player target = g.playerAt(pd.getSourceSeat());
+                RoleRead rr = RoleRead.of(g, who);
+                boolean ally = target != null && !rr.isEnemy(g, target);
+                List<Integer> opts = pd.getOptions() == null ? List.of() : pd.getOptions();
+                if (opts.isEmpty()) return guzheng(who, null);
+                if (!ally && opts.size() <= 1) return guzheng(who, null);
+                Card give = (pd.getRevealedCards() == null ? List.<Card>of() : pd.getRevealedCards())
+                        .stream().min(Comparator.comparingInt((Card c) -> valueOf(c.getType())))
+                        .orElse(null);
+                return guzheng(who, give == null ? opts.get(0) : give.getId());
+            }
+            if (pd.getType() == Pending.Type.HUASHEN) {
+                // 电脑不主动更换化身，保持当前亮出的化身牌
+                return huashen(who, null);
+            }
+            if (pd.getType() == Pending.Type.XINSHENG) {
+                return xinsheng(who, true);
+            }
+            if (pd.getType() == Pending.Type.JUZHAN_YANG) {
+                Player src = g.playerAt(pd.getSourceSeat());
+                boolean enemy = src != null && RoleRead.of(g, who).isEnemy(g, src);
+                return juzhan(who, enemy);
+            }
+            if (pd.getType() == Pending.Type.JUZHAN_YIN) {
+                Player t = g.playerAt(pd.getSourceSeat());
+                boolean enemy = t != null && RoleRead.of(g, who).isEnemy(g, t);
+                return juzhan(who, enemy);
             }
             if (pd.getType() == Pending.Type.YINGHUN) {
                 // 英魂：优先让手牌最多的敌人弃 X 张；没有敌人就帮手牌最少的队友摸 X 张
@@ -1518,6 +1792,9 @@ public final class RobotBrain {
             // 斗地主叫分：兜底不叫
             if (pd.getType() == Pending.Type.DIZHU_BID) {
                 return bid(who, 0);
+            }
+            if (pd.getType() == Pending.Type.FARMER_REWARD) {
+                return farmerReward(who, !who.isWounded());
             }
             // 新增武将的安全兜底：一律放弃 / 给合法值，保证对局不会卡住
             if (pd.getType() == Pending.Type.DUANMAI) {
@@ -1680,6 +1957,55 @@ public final class RobotBrain {
             if (pd.getType() == Pending.Type.NIEYU) {
                 return nieyu(who, true);
             }
+            if (pd.getType() == Pending.Type.XIANGLE) return xiangle(who, null);
+            if (pd.getType() == Pending.Type.FANGQUAN) return fangquan(who, false);
+            if (pd.getType() == Pending.Type.FANGQUAN_END) return fangquanEnd(who, null, null);
+            if (pd.getType() == Pending.Type.JIJIANG) return jijiang(who, null, null);
+            if (pd.getType() == Pending.Type.ZHIBAA_ACCEPT) return zhibaaAccept(who, true);
+            if (pd.getType() == Pending.Type.ZHIBAA_RESP) {
+                Card best = biggestPoint(who);
+                return zhibaaResp(who, best == null ? null : best.getId());
+            }
+            if (pd.getType() == Pending.Type.SHI_JIXI) return shiJixi(who, null, null);
+            if (pd.getType() == Pending.Type.GUZHENG) return guzheng(who, null);
+            if (pd.getType() == Pending.Type.HUASHEN) return huashen(who, null);
+            if (pd.getType() == Pending.Type.XINSHENG) return xinsheng(who, true);
+            if (pd.getType() == Pending.Type.JUZHAN_YANG
+                    || pd.getType() == Pending.Type.JUZHAN_YIN) return juzhan(who, false);
+            if (pd.getType() == Pending.Type.SANSHAO) return sanshao(who, true);
+            if (pd.getType() == Pending.Type.SIJUN) return sijun(who, true);
+            if (pd.getType() == Pending.Type.TIANJIE) {
+                List<Integer> chosen = new ArrayList<>();
+                RoleRead rr = RoleRead.of(g, who);
+                for (Integer s : pd.getSeatOptions()) {
+                    Player t = g.playerAt(s);
+                    if (t != null && t.isAlive() && rr.isEnemy(g, t)) chosen.add(s);
+                }
+                return tianjie(who, chosen);
+            }
+            if (pd.getType() == Pending.Type.LIESHI_OTHER) {
+                return lieshiOther(who, pd.getOptions().isEmpty() ? 1 : pd.getOptions().get(0));
+            }
+            if (pd.getType() == Pending.Type.DAOJIE) {
+                Integer target = pd.getSeatOptions().isEmpty() ? null : pd.getSeatOptions().get(0);
+                return daojie(who, target);
+            }
+            if (pd.getType() == Pending.Type.GUANGU) {
+                return guangu(who, pd.getOptions().isEmpty() ? null : pd.getOptions().get(0));
+            }
+            if (pd.getType() == Pending.Type.SHENJUN) {
+                String name = pd.getSkillOptions().isEmpty() ? null : pd.getSkillOptions().get(0);
+                Integer target = pd.getSeatOptions().isEmpty() ? null : pd.getSeatOptions().get(0);
+                return shenjun(who, name, target);
+            }
+            if (pd.getType() == Pending.Type.BAOZU) return baozu(who);
+            if (pd.getType() == Pending.Type.BOLONG) return bolong(who, 1);
+            if (pd.getType() == Pending.Type.BOLONG_GIVE) {
+                return bolongGive(who, pd.getOptions().isEmpty() ? null : pd.getOptions().get(0));
+            }
+            if (pd.getType() == Pending.Type.BOLONG_TAKE) {
+                return bolongTake(who);
+            }
             if (pd.getType() == Pending.Type.POJUN) {
                 // 兜底不发动，保证【杀】继续结算
                 return pojun(who, List.of());
@@ -1693,8 +2019,9 @@ public final class RobotBrain {
                         ? null : respond(who, pd.getOptions().get(0));
             }
             if (pd.getType() == Pending.Type.PICK_CARD) {
+                // 目标只有手牌时 options 为空，-1 表示随机抽一张手牌
                 return pd.getOptions() == null || pd.getOptions().isEmpty()
-                        ? null : pick(who, pd.getOptions().get(0));
+                        ? pick(who, -1) : pick(who, pd.getOptions().get(0));
             }
             return respond(who, null);
         }
@@ -2330,8 +2657,7 @@ public final class RobotBrain {
                 return pojun(p, ids);
             }
             case PICK_CARD -> {
-                if (!options.isEmpty()) return pick(p, options.get(0));
-                return null;
+                return options.isEmpty() ? pick(p, -1) : pick(p, options.get(0));
             }
             case WUGU_PICK -> {
                 // 五谷丰登：从亮出的牌里挑当前最值钱的一张

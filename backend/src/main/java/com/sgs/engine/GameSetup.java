@@ -376,6 +376,8 @@ final class GameSetup {
         p.setHp(p.getMaxHp());
         p.setSkills(new ArrayList<>(Skill.allOfGeneral(general)));
         p.setSkill(Skill.ofGeneral(general));
+        // 左慈的主动技能来自亮出的化身牌，选将阶段先不显示主动技按钮
+        if ("左慈".equals(general)) p.setSkill(null);
         p.setGeneralPicked(true);
         g.log("【" + p.getName() + "】选择了【" + general + "】");
 
@@ -408,6 +410,9 @@ final class GameSetup {
         p.setGeneralPicked(false);
         p.setSkills(new ArrayList<>());
         p.setSkill(null);
+        p.setHuashenCards(new ArrayList<>());
+        p.setHuashenRevealed(null);
+        p.setHuashenSkill(null);
         // 回到未选将时的默认体力，避免选将界面显示 0/0
         int base = p.getRole() == Role.LORD ? 5 : 4;
         p.setMaxHp(base);
@@ -511,6 +516,14 @@ final class GameSetup {
 
     /** 开局换牌队列走到尽头后，处理依赖最终初始手牌的技能并正式开始 */
     static void finishGameStart(Game g) {
+        // 势邓艾【屯田】：以最终起始手牌建立「失去非伤害牌」快照
+        ShiDengAiSkills.initSnapshot(g);
+        // 左慈【化身】：开局随机获得两张化身牌并亮出一张
+        HuaShenSkills.init(g);
+        // 神·张角【异兆】：建立起始牌张快照
+        ZhangJiaoGodSkills.initSnapshot(g);
+        // 族荀淑【八龙】：记录初始体力
+        ZuXunShuSkills.init(g);
         // 乐·蔡文姬【霜笳】：初始手牌获得「胡笳」标记（不计入手牌上限，并给其他角色 +1 距离/张）
         for (Player p : g.getPlayers()) {
             if (!p.isAlive() || !p.hasSkill(Skill.SHANGJIA)) continue;

@@ -32,6 +32,7 @@ final class EngineUtils {
             }
             g.setDeck(new ArrayList<>(g.getDiscard()));
             CardLibrary.shuffle(g.getDeck());
+            g.setDeckShuffledThisTurn(true);
             g.getDiscard().clear();
             g.log("牌堆已空，弃牌堆洗回牌堆");
         }
@@ -43,6 +44,7 @@ final class EngineUtils {
         if (g.getDeck().isEmpty() && !g.getDiscard().isEmpty()) {
             g.setDeck(new ArrayList<>(g.getDiscard()));
             CardLibrary.shuffle(g.getDeck());
+            g.setDeckShuffledThisTurn(true);
             g.getDiscard().clear();
             g.log("牌堆已空，弃牌堆洗回牌堆");
         }
@@ -158,6 +160,7 @@ final class EngineUtils {
         c.setAsType(null);   // 回到弃牌堆即恢复原本的牌
         c.setHujia(false);   // 「胡笳」标记只跟着初始手牌走，进了弃牌堆就不再是胡笳
         c.setNoHandLimit(false);
+        c.setGuanguObtained(false);  // 观骨获得标记：进弃牌堆即清空，防止洗回牌堆后仍豁免出杀次数
         c.setUsedByPlay(false);
         if (virtual) return;
         g.getDiscard().add(c);

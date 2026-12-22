@@ -226,6 +226,8 @@ final class ZhangHeSkills {
     /** 进入出牌阶段：先问【巧变】是否跳过，否则正常出牌 */
     static void enterPlayPhase(Game g, Player p) {
         g.setPhase(Phase.PLAY);
+        // 刘禅【放权】：出牌阶段开始时可跳过整个出牌阶段
+        if (LiuShanSkills.startFangquan(g, p)) return;
         if (tryQiaobian(g, p, Phase.PLAY)) return;
         g.touch();
     }

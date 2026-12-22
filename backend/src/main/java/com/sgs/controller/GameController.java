@@ -698,6 +698,238 @@ public class GameController {
         return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
     }
 
+    /** 刘禅【享乐】：弃一张基本牌，否则此【杀】无效 */
+    @PostMapping("/rooms/{roomId}/xiangle")
+    public ApiResult<GameStateVO> xiangle(@PathVariable String roomId,
+                                          @RequestBody Requests.Xiangle req) {
+        roomService.xiangle(roomId, req.getPlayerId(), req.getCardId());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 刘禅【放权】：是否跳过出牌阶段 */
+    @PostMapping("/rooms/{roomId}/fangquan")
+    public ApiResult<GameStateVO> fangquan(@PathVariable String roomId,
+                                           @RequestBody Requests.Fangquan req) {
+        roomService.fangquan(roomId, req.getPlayerId(), req.getSkip());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 刘禅【放权】：结束阶段弃牌并指定额外回合目标 */
+    @PostMapping("/rooms/{roomId}/fangquan-end")
+    public ApiResult<GameStateVO> fangquanEnd(@PathVariable String roomId,
+                                              @RequestBody Requests.FangquanEnd req) {
+        roomService.fangquanEnd(roomId, req.getPlayerId(), req.getCardId(), req.getTargetSeat());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 主公技【激将】 */
+    @PostMapping("/rooms/{roomId}/jijiang")
+    public ApiResult<GameStateVO> jijiang(@PathVariable String roomId,
+                                          @RequestBody Requests.Jijiang req) {
+        roomService.jijiang(roomId, req.getPlayerId(), req.getCardId(), req.getTargets());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 孙策【制霸】：吴势力角色发起拼点 */
+    @PostMapping("/rooms/{roomId}/zhibaa")
+    public ApiResult<GameStateVO> zhibaa(@PathVariable String roomId,
+                                         @RequestBody Requests.Zhibaa req) {
+        roomService.zhibaa(roomId, req.getPlayerId(), req.getCardId());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 孙策【制霸】：是否拒绝拼点 */
+    @PostMapping("/rooms/{roomId}/zhibaa-accept")
+    public ApiResult<GameStateVO> zhibaaAccept(@PathVariable String roomId,
+                                               @RequestBody Requests.ZhibaaAccept req) {
+        roomService.zhibaaAccept(roomId, req.getPlayerId(), req.getAccept());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 孙策【制霸】：孙策选择拼点牌 */
+    @PostMapping("/rooms/{roomId}/zhibaa-resp")
+    public ApiResult<GameStateVO> zhibaaResp(@PathVariable String roomId,
+                                             @RequestBody Requests.ZhibaaResp req) {
+        roomService.zhibaaResp(roomId, req.getPlayerId(), req.getCardId());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 势邓艾【屯田】：消耗蓄力点令角色获得红桃牌 */
+    @PostMapping("/rooms/{roomId}/shi-tuntian")
+    public ApiResult<GameStateVO> shiTuntian(@PathVariable String roomId,
+                                             @RequestBody Requests.ShiTuntian req) {
+        roomService.shiTuntian(roomId, req.getPlayerId(), req.getConsumed(), req.getTargets());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 势邓艾【急袭】：弃当前回合角色一张牌并使用虚拟【顺手牵羊】 */
+    @PostMapping("/rooms/{roomId}/shi-jixi")
+    public ApiResult<GameStateVO> shiJixi(@PathVariable String roomId,
+                                          @RequestBody Requests.ShiJixi req) {
+        roomService.shiJixi(roomId, req.getPlayerId(), req.getCostCardId(), req.getTargets());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 张昭张纮【直谏】：装备牌置入其他角色装备区 */
+    @PostMapping("/rooms/{roomId}/zhijian")
+    public ApiResult<GameStateVO> zhijian(@PathVariable String roomId,
+                                          @RequestBody Requests.Zhijian req) {
+        roomService.zhijian(roomId, req.getPlayerId(), req.getCardId(), req.getTargetSeat());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 张昭张纮【固政】：选择返还的牌 */
+    @PostMapping("/rooms/{roomId}/guzheng")
+    public ApiResult<GameStateVO> guzheng(@PathVariable String roomId,
+                                          @RequestBody Requests.Guzheng req) {
+        roomService.guzheng(roomId, req.getPlayerId(), req.getCardId());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 左慈【化身】：选择 / 保持亮出的化身牌 */
+    @PostMapping("/rooms/{roomId}/huashen")
+    public ApiResult<GameStateVO> huashen(@PathVariable String roomId,
+                                          @RequestBody Requests.HuaShen req) {
+        roomService.huashen(roomId, req.getPlayerId(), req.getGeneral(), req.getSkill());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 斗地主：农民阵亡奖励 */
+    @PostMapping("/rooms/{roomId}/farmer-reward")
+    public ApiResult<GameStateVO> farmerReward(@PathVariable String roomId,
+                                               @RequestBody Requests.FarmerReward req) {
+        roomService.farmerReward(roomId, req.getPlayerId(), req.getDraw());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 左慈【新生】：是否将游戏外武将牌置入化身牌堆 */
+    @PostMapping("/rooms/{roomId}/xinsheng")
+    public ApiResult<GameStateVO> xinsheng(@PathVariable String roomId,
+                                           @RequestBody Requests.XinSheng req) {
+        roomService.xinsheng(roomId, req.getPlayerId(), req.getActive());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 严颜【拒战】：回答阳 / 阴询问 */
+    @PostMapping("/rooms/{roomId}/juzhan")
+    public ApiResult<GameStateVO> juzhan(@PathVariable String roomId,
+                                         @RequestBody Requests.Juzhan req) {
+        roomService.juzhan(roomId, req.getPlayerId(), req.getActive());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 神·张角【三首】：是否亮牌防止伤害 */
+    @PostMapping("/rooms/{roomId}/sanshao")
+    public ApiResult<GameStateVO> sanshao(@PathVariable String roomId,
+                                          @RequestBody Requests.Sanshao req) {
+        roomService.sanshao(roomId, req.getPlayerId(), req.getActive());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 神·张角【肆军】：是否发动 */
+    @PostMapping("/rooms/{roomId}/sijun")
+    public ApiResult<GameStateVO> sijun(@PathVariable String roomId,
+                                        @RequestBody Requests.Sijun req) {
+        roomService.sijun(roomId, req.getPlayerId(), req.getActive());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 神·张角【天劫】：选择至多三名角色 */
+    @PostMapping("/rooms/{roomId}/tianjie")
+    public ApiResult<GameStateVO> tianjie(@PathVariable String roomId,
+                                          @RequestBody Requests.Tianjie req) {
+        roomService.tianjie(roomId, req.getPlayerId(), req.getTargets());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 族荀采【烈誓】：主动选项 + 目标 */
+    @PostMapping("/rooms/{roomId}/lieshi")
+    public ApiResult<GameStateVO> lieshi(@PathVariable String roomId,
+                                        @RequestBody Requests.Lieshi req) {
+        roomService.lieshi(roomId, req.getPlayerId(), req.getOption(), req.getTargetSeat());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 族荀采【烈誓】：目标选择另一项 */
+    @PostMapping("/rooms/{roomId}/lieshi-other")
+    public ApiResult<GameStateVO> lieshiOther(@PathVariable String roomId,
+                                              @RequestBody Requests.LieshiOther req) {
+        roomService.lieshiOther(roomId, req.getPlayerId(), req.getOption());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 族荀采【蹈节】：选择失去体力 / 锁定技并交付同族角色 */
+    @PostMapping("/rooms/{roomId}/daojie")
+    public ApiResult<GameStateVO> daojie(@PathVariable String roomId,
+                                        @RequestBody Requests.Daojie req) {
+        roomService.daojie(roomId, req.getPlayerId(), req.getLoseSkill(), req.getTargetSeat());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 族钟琰【观骨】：开始 */
+    @PostMapping("/rooms/{roomId}/guangu")
+    public ApiResult<GameStateVO> guangu(@PathVariable String roomId,
+                                        @RequestBody Requests.Guangu req) {
+        roomService.guangu(roomId, req.getPlayerId(), req.getTargetSeat(), req.getViewCount());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 族钟琰【观骨】：选择观看牌 */
+    @PostMapping("/rooms/{roomId}/guangu-choose")
+    public ApiResult<GameStateVO> guanguChoose(@PathVariable String roomId,
+                                              @RequestBody Requests.GuanguChoose req) {
+        roomService.guanguChoose(roomId, req.getPlayerId(), req.getCardId());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 族钟琰【保族】：是否发动 */
+    @PostMapping("/rooms/{roomId}/baozu")
+    public ApiResult<GameStateVO> baozu(@PathVariable String roomId,
+                                        @RequestBody Requests.Baozu req) {
+        roomService.baozu(roomId, req.getPlayerId(), req.getActive());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 族荀淑【神君】：选择牌名和目标 */
+    @PostMapping("/rooms/{roomId}/shenjun")
+    public ApiResult<GameStateVO> shenjun(@PathVariable String roomId,
+                                          @RequestBody Requests.Shenjun req) {
+        roomService.shenjun(roomId, req.getPlayerId(), req.getName(), req.getTargetSeat());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 族王淩【驳龙】：开始 */
+    @PostMapping("/rooms/{roomId}/bolong")
+    public ApiResult<GameStateVO> bolong(@PathVariable String roomId,
+                                         @RequestBody Requests.Bolong req) {
+        roomService.bolong(roomId, req.getPlayerId(), req.getTargetSeat());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 族王淩【驳龙】：目标选择 */
+    @PostMapping("/rooms/{roomId}/bolong-choice")
+    public ApiResult<GameStateVO> bolongChoice(@PathVariable String roomId,
+                                               @RequestBody Requests.BolongChoice req) {
+        roomService.bolongChoice(roomId, req.getPlayerId(), req.getOption());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 族王淩【驳龙】：发动者交牌 */
+    @PostMapping("/rooms/{roomId}/bolong-give")
+    public ApiResult<GameStateVO> bolongGive(@PathVariable String roomId,
+                                             @RequestBody Requests.BolongGive req) {
+        roomService.bolongGive(roomId, req.getPlayerId(), req.getCardId());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
+    /** 族王淩【驳龙】：目标交牌 */
+    @PostMapping("/rooms/{roomId}/bolong-take")
+    public ApiResult<GameStateVO> bolongTake(@PathVariable String roomId,
+                                             @RequestBody Requests.BolongTake req) {
+        roomService.bolongTake(roomId, req.getPlayerId(), req.getCardIds());
+        return ApiResult.ok(roomService.state(roomId, req.getPlayerId()));
+    }
+
     /** 姜维【志继】：回复体力或摸牌，然后减体力上限并获得观星 */
     @PostMapping("/rooms/{roomId}/zhiji")
     public ApiResult<GameStateVO> zhiji(@PathVariable String roomId,

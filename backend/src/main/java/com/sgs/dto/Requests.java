@@ -503,6 +503,13 @@ public class Requests {
         private Integer option;
     }
 
+    /** 斗地主：农民阵亡奖励，draw=true 摸两张牌，false 回复 1 点体力 */
+    @Data
+    public static class FarmerReward {
+        private String playerId;
+        private Boolean draw;
+    }
+
     /** 斗地主地主【飞扬】：judgeCardId 为空表示放弃；否则弃 2 张手牌并跳过该判定 */
     @Data
     public static class Feiyang {
@@ -579,6 +586,57 @@ public class Requests {
         private Boolean active;
     }
 
+    /** 刘禅【享乐】：弃置一张基本牌（cardId 为空表示不弃，杀无效） */
+    @Data
+    public static class Xiangle {
+        private String playerId;
+        private Integer cardId;
+    }
+
+    /** 刘禅【放权】：是否跳过出牌阶段 */
+    @Data
+    public static class Fangquan {
+        private String playerId;
+        private Boolean skip;
+    }
+
+    /** 刘禅【放权】：结束阶段弃一张手牌并令目标获得额外回合 */
+    @Data
+    public static class FangquanEnd {
+        private String playerId;
+        private Integer cardId;
+        private Integer targetSeat;
+    }
+
+    /** 主公技【激将】：cardId 为蜀势力角色打出的【杀】；targets 为出牌阶段使用【杀】的目标 */
+    @Data
+    public static class Jijiang {
+        private String playerId;
+        private Integer cardId;
+        private List<Integer> targets;
+    }
+
+    /** 孙策【制霸】：吴势力角色发起拼点，cardId 为拼点牌 */
+    @Data
+    public static class Zhibaa {
+        private String playerId;
+        private Integer cardId;
+    }
+
+    /** 孙策【制霸】：已觉醒的孙策选择是否拒绝拼点 */
+    @Data
+    public static class ZhibaaAccept {
+        private String playerId;
+        private Boolean accept;
+    }
+
+    /** 孙策【制霸】：孙策选择拼点牌 */
+    @Data
+    public static class ZhibaaResp {
+        private String playerId;
+        private Integer cardId;
+    }
+
     /** 姜维【志继】：option=1 回复1点体力，option=2 摸两张牌 */
     @Data
     public static class Zhiji {
@@ -636,5 +694,162 @@ public class Requests {
         private String playerId;
         private Integer cardId;
         private Integer targetSeat;
+    }
+
+    /** 势邓艾【屯田】：consumed 为消耗的蓄力点，targets 为获得红桃牌的角色 */
+    @Data
+    public static class ShiTuntian {
+        private String playerId;
+        private Integer consumed;
+        private List<Integer> targets;
+    }
+
+    /** 势邓艾【急袭】：costCardId=-1 表示随机弃当前回合角色一张手牌；空表示放弃 */
+    @Data
+    public static class ShiJixi {
+        private String playerId;
+        private Integer costCardId;
+        private List<Integer> targets;
+    }
+
+    /** 张昭张纮【直谏】：cardId 为装备牌，targetSeat 为目标角色 */
+    @Data
+    public static class Zhijian {
+        private String playerId;
+        private Integer cardId;
+        private Integer targetSeat;
+    }
+
+    /** 张昭张纮【固政】：cardId 为返还的牌；空表示放弃 */
+    @Data
+    public static class Guzheng {
+        private String playerId;
+        private Integer cardId;
+    }
+
+    /** 左慈【化身】：general 为空表示保持当前亮出的化身牌 */
+    @Data
+    public static class HuaShen {
+        private String playerId;
+        private String general;
+        /** 化身武将的一个技能（中文名）；为空时保持旧版随机行为 */
+        private String skill;
+    }
+
+    /** 左慈【新生】：active=false 放弃 */
+    @Data
+    public static class XinSheng {
+        private String playerId;
+        private Boolean active;
+    }
+
+    /** 严颜【拒战】：回答当前阳 / 阴询问 */
+    @Data
+    public static class Juzhan {
+        private String playerId;
+        private Boolean active;
+    }
+
+    /** 神·张角【三首】：是否亮牌防止伤害 */
+    @Data
+    public static class Sanshao {
+        private String playerId;
+        private Boolean active;
+    }
+
+    /** 神·张角【肆军】：是否发动 */
+    @Data
+    public static class Sijun {
+        private String playerId;
+        private Boolean active;
+    }
+
+    /** 神·张角【天劫】：至多三名目标 */
+    @Data
+    public static class Tianjie {
+        private String playerId;
+        private List<Integer> targets;
+    }
+
+    /** 族荀采【烈誓】：选项 + 另一名角色 */
+    @Data
+    public static class Lieshi {
+        private String playerId;
+        private Integer option;
+        private Integer targetSeat;
+    }
+
+    /** 族荀采【烈誓】：被指定角色选择另一项 */
+    @Data
+    public static class LieshiOther {
+        private String playerId;
+        private Integer option;
+    }
+
+    /** 族荀采【蹈节】：loseSkill 为空表示失去 1 点体力 */
+    @Data
+    public static class Daojie {
+        private String playerId;
+        private String loseSkill;
+        private Integer targetSeat;
+    }
+
+    /** 族钟琰【观骨】：开始观看（阴需要 targetSeat） */
+    @Data
+    public static class Guangu {
+        private String playerId;
+        private Integer targetSeat;
+        /** 选择观看的张数（1~4，缺省 4；阴按目标手牌数封顶） */
+        private Integer viewCount;
+    }
+
+    /** 族钟琰【观骨】：选择观看牌中的一张 */
+    @Data
+    public static class GuanguChoose {
+        private String playerId;
+        private Integer cardId;
+    }
+
+    /** 族钟琰【保族】：是否发动 */
+    @Data
+    public static class Baozu {
+        private String playerId;
+        private Boolean active;
+    }
+
+    /** 族荀淑【神君】：选择牌名与目标 */
+    @Data
+    public static class Shenjun {
+        private String playerId;
+        private String name;
+        private Integer targetSeat;
+    }
+
+    /** 族王淩【驳龙】：开始选择目标 */
+    @Data
+    public static class Bolong {
+        private String playerId;
+        private Integer targetSeat;
+    }
+
+    /** 族王淩【驳龙】：目标选择第 1 / 2 项 */
+    @Data
+    public static class BolongChoice {
+        private String playerId;
+        private Integer option;
+    }
+
+    /** 族王淩【驳龙】：发动者交牌 */
+    @Data
+    public static class BolongGive {
+        private String playerId;
+        private Integer cardId;
+    }
+
+    /** 族王淩【驳龙】：目标交牌 */
+    @Data
+    public static class BolongTake {
+        private String playerId;
+        private List<Integer> cardIds;
     }
 }

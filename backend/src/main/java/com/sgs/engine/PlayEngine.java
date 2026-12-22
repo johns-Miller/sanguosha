@@ -57,6 +57,7 @@ final class PlayEngine {
         }
 
         Card card = findPlayable(p, cardId);
+        ZhangJiaoGodSkills.noteUsedType(g, card);
 
         // 武神：红桃手牌均视为【杀】，不能按原牌型主动使用（红桃【杀】/【火杀】本身除外）
         if (p.hasSkill(Skill.WUSHEN) && card.getSuit() == Suit.HEART
@@ -75,6 +76,8 @@ final class PlayEngine {
                 throw new IllegalArgumentException("只有装备丈八蛇矛才能将两张手牌当【杀】使用");
             }
             useSha(g, p, List.of(card, extra), targets);
+            // 族荀采【点盏】：丈八蛇矛两张手牌当【杀】也要触发
+            ZuXunCaiSkills.onCardUsed(g, p, card, targets);
             return;
         }
 
@@ -102,6 +105,9 @@ final class PlayEngine {
                     castTrick(g, p, card, targets);
             default -> throw new IllegalArgumentException("暂不支持这张牌：" + card.getType().getCn());
         }
+        // 族荀采【点盏】/【蹈节】：使用牌 / 非伤害锦囊后的触发
+        ZuXunCaiSkills.onCardUsed(g, p, card, targets);
+        ZuXunCaiSkills.onTrickUsed(g, p, card);
         g.touch();
     }
 
@@ -152,8 +158,17 @@ final class PlayEngine {
         if (EngineUtils.isHandLocked(g, p)) {
             throw new IllegalArgumentException("【雄乱】：你本回合不能使用或打出手牌");
         }
+        boolean fromHand = p.getHand().stream().anyMatch(x -> x.getId() == c.getId());
         p.takeCard(c.getId());
         c.setUsedByPlay(true);
+        // 族钟琰【啸咏】展示：记录本回合已使用的牌名字数（仅「使用」计入，与啸咏触发路径一致）
+        CardType usedShown = c.getShowType();
+        if (usedShown != null) p.getUsedNameLengths().add(usedShown.getCn().length());
+        ZhangJiaoGodSkills.noteUsedType(g, c);
+        ZhangJiaoGodSkills.onCardUsed(g, p, c);
+        ZuZhongYanSkills.onCardUsed(g, p, c);
+        ZuXunShuSkills.onCardUsed(g, p, c);
+        ZuWangLingSkills.onCardUsed(g, p, c, fromHand);
         noteCardName(g, p, c);
         zhangcaiTrigger(g, p, c);
     }
@@ -165,6 +180,8 @@ final class PlayEngine {
         }
         removeFromHand(p, c);
         c.setUsedByPlay(false);
+        ZhangJiaoGodSkills.noteUsedType(g, c);
+        ZhangJiaoGodSkills.onCardUsed(g, p, c);
         noteCardName(g, p, c);
         zhangcaiTrigger(g, p, c);
         toDiscard(g, c);
@@ -177,6 +194,8 @@ final class PlayEngine {
         }
         removeFromHand(p, c);
         c.setUsedByPlay(true);
+        ZhangJiaoGodSkills.noteUsedType(g, c);
+        ZhangJiaoGodSkills.onCardUsed(g, p, c);
         noteCardName(g, p, c);
         zhangcaiTrigger(g, p, c);
         xingtuTrigger(g, p, c.getPoint());
@@ -278,18 +297,23 @@ final class PlayEngine {
                 EngineUtils.isXiongluanTarget(g, p, g.playerAt(s)));
         // 贾诩【乱武】要求的是「使用一张【杀】」，不计入该角色的出杀次数
         boolean luanwuFree = "乱武".equals(viaSkill);
+        // 族荀淑【神君】：X 张神君牌逐张当【杀】使用，不计入本回合出杀次数
+        boolean shenjunFree = "神君".equals(viaSkill);
+        // 族钟琰【观骨】：经【观骨】获得的牌打出【杀】时无次数限制，且不计入本回合出杀次数
+        boolean guanguFree = materials.stream().anyMatch(Card::isGuanguObtained);
         int extraSha = EngineUtils.qimouX(g, p)
                 + (p.hasSkill(Skill.TIANYI) && p.isTianyiWin() ? 1 : 0)
                 + p.getShaExtraLimit();
         boolean infinite = weapon == CardType.ZHUGENU || p.hasSkill(Skill.PAOXIAO)
-                || beifen || limuFree || xingtuFree || xiongluanFree || luanwuFree;
+                || beifen || limuFree || xingtuFree || xiongluanFree || luanwuFree || shenjunFree
+                || guanguFree;
         if (!infinite && p.getShaUsed() >= 1 + extraSha) {
             boolean nujinInHand = p.getHand().stream().anyMatch(c -> c.getType() == CardType.ZHUGENU);
             throw new IllegalArgumentException(nujinInHand
                     ? "本回合已出过【杀】：手里的【诸葛连弩】要先「使用」装备到武器栏，才能一回合出多张杀"
                     : "本回合已出过【杀】（把【诸葛连弩】装备上、或张飞【咆哮】，才能一回合出多张杀）");
         }
-        if (!xiongluanFree && !luanwuFree) p.setShaUsed(p.getShaUsed() + 1);
+        if (!xiongluanFree && !luanwuFree && !shenjunFree && !guanguFree) p.setShaUsed(p.getShaUsed() + 1);
 
         // 武神：使用红桃【杀】无距离限制（包括红桃牌当【杀】、红桃【杀】/【火杀】本身）
         boolean wushenHeart = p.hasSkill(Skill.WUSHEN)
@@ -306,6 +330,9 @@ final class PlayEngine {
             Player t = g.playerAt(s);
             if (t == null || !t.isAlive()) throw new IllegalArgumentException("目标不存在");
             if (s == p.getSeat()) throw new IllegalArgumentException("不能杀自己");
+            if (!YanYanSkills.canUseCardOn(g, p, t)) {
+                throw new IllegalArgumentException("【拒战】你本回合不能再对【" + t.getName() + "】使用牌");
+            }
             if (EngineUtils.cannotBeShaTarget(t)) {
                 throw new IllegalArgumentException("【" + t.getName() + "】不悔：不能成为【杀】的目标");
             }
@@ -322,11 +349,23 @@ final class PlayEngine {
             }
             tps.add(t);
         }
+        // 势邓艾【急袭】：记录本回合势邓艾使用牌指定过的其他角色
+        ShiDengAiSkills.trackTargets(g, p, seats);
+
         // 实际结算的杀的牌型：转化杀（武圣/龙胆/丈八）一律是普通杀；龙魂指定为火杀
         CardType shaType = fixedType != null ? fixedType
                 : (zhangba || viaSkill != null || materials.size() != 1)
                 ? CardType.SHA : materials.get(0).getShowType();
         if (!shaType.isSha()) shaType = CardType.SHA;
+
+        // 孙策【激昂】：使用红色【杀】指定目标后摸 1 张；成为红色【杀】目标后摸 1 张
+        boolean redSha = materials.size() == 1 && materials.get(0).isRed();
+        if (redSha) {
+            SunCeSkills.jiangOnUse(g, p);
+            for (Player t : tps) {
+                if (t != p) SunCeSkills.jiangOnTarget(g, t, "红色【" + shaType.getCn() + "】");
+            }
+        }
 
         // 酒：本回合下一张杀伤害 +1，出杀即消耗（被闪掉也算用掉了）
         int shaBonus = 0;
@@ -376,13 +415,18 @@ final class PlayEngine {
 
         List<Integer> rest = new ArrayList<>(seats);
         int first = rest.remove(0);
+        // 严颜【拒战·阴】：使用【杀】指定目标后
+        if (YanYanSkills.maybeYin(g, p, first, rest, materials.get(0), shaType, shaBonus)) {
+            return;
+        }
         askShaOrPojun(g, p, first, materials.get(0), rest, shaType, shaBonus);
     }
 
     /** 【杀】指定目标后：先询问界·徐盛【破军】，再进入出闪流程 */
     static void askShaOrPojun(Game g, Player source, int targetSeat, Card shaCard,
                               List<Integer> rest, CardType shaType, int shaBonus) {
-        askShaOrPojun(g, source, targetSeat, shaCard, rest, shaType, shaBonus, true);
+        askShaOrPojun(g, source, targetSeat, shaCard, rest, shaType, shaBonus,
+                true, true, true);
     }
 
     /**
@@ -391,7 +435,39 @@ final class PlayEngine {
     static void askShaOrPojun(Game g, Player source, int targetSeat, Card shaCard,
                               List<Integer> rest, CardType shaType, int shaBonus,
                               boolean allowJiandu) {
+        // 带 allowJiandu 的重载只用于【鞬出】等「已经过目标指定阶段」的续跑，
+        // 不再重复询问【享乐】；初始出杀走 8 参入口。
+        askShaOrPojun(g, source, targetSeat, shaCard, rest, shaType, shaBonus,
+                allowJiandu, false);
+    }
+
+    /**
+     * @param allowXiangle 是否还要询问刘禅【享乐】（弃基本牌，否则此【杀】无效）
+     */
+    static void askShaOrPojun(Game g, Player source, int targetSeat, Card shaCard,
+                              List<Integer> rest, CardType shaType, int shaBonus,
+                              boolean allowJiandu, boolean allowXiangle) {
+        // 9 参入口用于【享乐】等续跑，阳 / 阴已经在此前的目标指定阶段询问过
+        askShaOrPojun(g, source, targetSeat, shaCard, rest, shaType, shaBonus,
+                allowJiandu, allowXiangle, false);
+    }
+
+    /**
+     * @param allowJuzhanYang 是否还要询问严颜【拒战·阳】；由【拒战】续跑时为 false
+     */
+    static void askShaOrPojun(Game g, Player source, int targetSeat, Card shaCard,
+                              List<Integer> rest, CardType shaType, int shaBonus,
+                              boolean allowJiandu, boolean allowXiangle,
+                              boolean allowJuzhanYang) {
         Player target = g.playerAt(targetSeat);
+        if (allowJuzhanYang && YanYanSkills.maybeYang(g, source, target, shaCard,
+                rest, shaType, shaBonus)) {
+            return;
+        }
+        if (allowXiangle && LiuShanSkills.tryXiangle(g, source, target, shaCard,
+                rest, shaType, shaBonus)) {
+            return;
+        }
         // 庞德【鞬出】：使用【杀】指定目标后，可以弃置其一张牌
         if (allowJiandu && WarlordSkills.maybeJiandu(g, source, target, shaCard,
                 rest, shaType, shaBonus)) {
@@ -1837,7 +1913,18 @@ final class PlayEngine {
      */
     static void castTrick(Game g, Player p, Card card, CardType type,
                                   List<Integer> targets, String viaSkill, boolean allowSelf) {
-        validateTrickTargets(g, p, type, targets, allowSelf);
+        castTrick(g, p, card, type, targets, viaSkill, allowSelf, false, false, false);
+    }
+
+    /**
+     * @param virtual 虚拟牌：不消耗实体牌、不进弃牌堆
+     * @param ignoreDistance 无视锦囊距离（急袭）
+     * @param multiShunshou 允许一张【顺手牵羊】指定多名目标（急袭）
+     */
+    static void castTrick(Game g, Player p, Card card, CardType type,
+                                  List<Integer> targets, String viaSkill, boolean allowSelf,
+                                  boolean virtual, boolean ignoreDistance, boolean multiShunshou) {
+        validateTrickTargets(g, p, type, targets, allowSelf, ignoreDistance, multiShunshou);
         // 贾诩【帷幕】：不能被选择为黑色锦囊牌的目标（自己贴自己不算，群体锦囊在结算队列里跳过）
         if (targets != null) {
             for (Integer s : targets) {
@@ -1858,14 +1945,24 @@ final class PlayEngine {
                     targets == null ? List.of() : targets;
             default -> List.of();
         };
+        arrowTo = YanYanSkills.filterBlocked(g, p, arrowTo);
         markArrows(g, p.getSeat(), arrowTo, type.getCn());
+        List<Integer> tracked = new ArrayList<>(arrowTo);
+        if (type == CardType.TAOYUAN || type == CardType.WUGU) {
+            tracked = g.getPlayers().stream().filter(Player::isAlive)
+                    .map(Player::getSeat).collect(Collectors.toList());
+            tracked = YanYanSkills.filterBlocked(g, p, tracked);
+        }
+        ShiDengAiSkills.trackTargets(g, p, tracked);
 
         // 转化锦囊（火计 / 国色 / 立牧）按实际牌名计入【九伐】与【彰才】
-        if (card.getType() != type) card.setAsType(type);
-        takeUsedCard(g, p, card);
-        xingtuTrigger(g, p, card.getPoint());
+        if (!virtual) {
+            if (card.getType() != type) card.setAsType(type);
+            takeUsedCard(g, p, card);
+            xingtuTrigger(g, p, card.getPoint());
+        }
         boolean delayed = type.getCategory() == CardType.Category.DELAYED;
-        if (!delayed) {
+        if (!delayed && !virtual) {
             // 延时锦囊等结算完进判定区，被无懈才弃置
             toDiscard(g, card);
         }
@@ -1884,7 +1981,7 @@ final class PlayEngine {
         SkillEngine.queueDuanmai(g, type, arrowTo);
 
         // 刘焉【图射】：使用非装备牌指定目标后，若手上没有基本牌，摸 X 张（X＝此牌目标数）
-        tushe(g, p, trickTargetCount(g, p, type, targets), type);
+        if (!virtual) tushe(g, p, trickTargetCount(g, p, type, targets), type);
 
         // 集智：使用锦囊摸 1 张
         if (p.hasSkill(Skill.JIZHI)) {
@@ -1932,6 +2029,48 @@ final class PlayEngine {
 
     static void validateTrickTargets(Game g, Player p, CardType type,
                                              List<Integer> targets, boolean allowSelf) {
+        validateTrickTargets(g, p, type, targets, allowSelf, false, false);
+    }
+
+    static void validateTrickTargets(Game g, Player p, CardType type,
+                                             List<Integer> targets, boolean allowSelf,
+                                             boolean ignoreDistance, boolean multiShunshou) {
+        // 严颜【拒战】：本回合不能再使用牌指定被封锁的角色
+        if (targets != null) {
+            for (Integer s : targets) {
+                Player t = g.playerAt(s);
+                if (t != null && !YanYanSkills.canUseCardOn(g, p, t)) {
+                    throw new IllegalArgumentException("【拒战】你本回合不能再对【"
+                            + t.getName() + "】使用牌");
+                }
+            }
+        }
+        if (multiShunshou && type == CardType.SHUNSHOU) {
+            if (targets == null || targets.isEmpty()) {
+                throw new IllegalArgumentException("顺手牵羊至少需要指定 1 个目标");
+            }
+            for (Integer s : targets) {
+                Player t = g.playerAt(s);
+                if (t == null || !t.isAlive()) throw new IllegalArgumentException("目标不存在");
+                if (t.getSeat() == p.getSeat()) {
+                    throw new IllegalArgumentException("不能对自己使用顺手牵羊");
+                }
+                if (t.hasSkill(Skill.QIANXUN)) {
+                    throw new IllegalArgumentException("【谦逊】" + t.getName()
+                            + " 不能成为【顺手牵羊】的目标");
+                }
+                if (!ignoreDistance && EngineUtils.distance(g, p, t) > 1
+                        && !p.hasSkill(Skill.QICAI)
+                        && !(p.hasSkill(Skill.BEIFEN) && p.isBeifenFree())) {
+                    throw new IllegalArgumentException("顺手牵羊只能对距离 1 以内的玩家使用");
+                }
+                if (t.getHand().isEmpty() && t.getAllEquips().isEmpty()
+                        && t.getJudges().isEmpty()) {
+                    throw new IllegalArgumentException("目标没有可拿的牌");
+                }
+            }
+            return;
+        }
         switch (type) {
             case GUOHE, SHUNSHOU, JUEDOU, LEIBU, BINGLIANG, HUOGONG -> {
                 if (targets == null || targets.size() != 1) {
@@ -2162,10 +2301,12 @@ final class PlayEngine {
             if (ns.getCardType() == CardType.NANMAN) {
                 SkillEngine.juxiangTake(g, ns.getUserSeat(), ns.getCard());
             }
+            ShiDengAiSkills.finishJixiIfDone(g);
             g.touch();
             return;
         }
         resolveTrick(g, ns.getUserSeat(), ns.getCardType(), ns.getTargets(), ns.getCard());
+        ShiDengAiSkills.finishJixiIfDone(g);
         g.touch();
     }
 
@@ -2187,6 +2328,7 @@ final class PlayEngine {
                 g.log("桃园结义：所有角色回复 1 点体力");
                 for (Player t : g.getPlayers()) {
                     if (!t.isAlive() || !t.isWounded()) continue;
+                    if (!YanYanSkills.canUseCardOn(g, p, t)) continue;
                     if (t.isDuanmaiActive()) {
                         g.log("【断脉】" + t.getName() + " 本回合不能成为【桃园结义】的目标，不回复体力");
                         continue;
@@ -2201,6 +2343,8 @@ final class PlayEngine {
             case JIEDA -> doJiedao(g, p, targets);
             default -> { }
         }
+        ShiDengAiSkills.finishJixiIfDone(g);
+        if (g.getPending() == null) ZuXunCaiSkills.onTrickUsed(g, p, card);
     }
 
     /**
@@ -2219,7 +2363,7 @@ final class PlayEngine {
         for (int step = 1; step < g.getPlayers().size(); step++) {
             int seat = (user.getSeat() + step) % g.getPlayers().size();
             Player p = g.playerAt(seat);
-            if (p != null && p.isAlive()) queue.add(seat);
+            if (p != null && p.isAlive() && YanYanSkills.canUseCardOn(g, user, p)) queue.add(seat);
         }
         g.setWuguQueue(queue);
         g.log("五谷丰登：亮出 " + revealed.size() + " 张牌，由【" + user.getName()
@@ -2380,11 +2524,30 @@ final class PlayEngine {
     }
 
     static void doGuohe(Game g, Player p, List<Integer> targets, boolean steal, Card card) {
-        Player target = g.playerAt(targets.get(0));
-        if (target == null || !target.isAlive()) return;
+        if (targets == null || targets.isEmpty()) return;
+        List<Integer> seats = new ArrayList<>(new LinkedHashSet<>(targets));
+        if (seats.size() > 1) {
+            int first = seats.remove(0);
+            g.setShunshouCtx(new ShunshouCtx(p.getSeat(), card, seats));
+            doGuoheOne(g, p, first, steal, card);
+        } else {
+            g.setShunshouCtx(null);
+            doGuoheOne(g, p, seats.get(0), steal, card);
+        }
+    }
+
+    /** 处理【顺手牵羊 / 过河拆桥】的一个目标；多目标时由 ShunshouCtx 续跑。 */
+    private static void doGuoheOne(Game g, Player p, int targetSeat,
+                                   boolean steal, Card card) {
+        Player target = g.playerAt(targetSeat);
+        if (target == null || !target.isAlive()) {
+            nextShunshou(g);
+            return;
+        }
         if (target.getHand().isEmpty() && target.getAllEquips().isEmpty()
                 && target.getJudges().isEmpty()) {
             g.log("但对方没有可拿的牌");
+            nextShunshou(g);
             return;
         }
         // 目标只有手牌时没得挑，直接随机拿一张；有明牌（装备 / 判定）才让使用者选择
@@ -2392,6 +2555,7 @@ final class PlayEngine {
         visible.addAll(target.getJudges());
         if (visible.isEmpty()) {
             settleGuohe(g, p, target, takeHandRandom(target), steal, true);
+            nextShunshou(g);
             return;
         }
         Pending pd = new Pending();
@@ -2405,6 +2569,25 @@ final class PlayEngine {
                 ? "【顺手牵羊】请选择要获得【" + target.getName() + "】的哪张牌"
                 : "【过河拆桥】请选择要弃置【" + target.getName() + "】的哪张牌");
         g.setPending(pd);
+    }
+
+    /** 多目标【顺手牵羊】继续处理下一个目标。 */
+    static void nextShunshou(Game g) {
+        ShunshouCtx ctx = g.getShunshouCtx();
+        if (ctx == null) return;
+        Player p = g.playerAt(ctx.getUserSeat());
+        if (p == null || !p.isAlive()) {
+            g.setShunshouCtx(null);
+            return;
+        }
+        while (ctx.getRest() != null && !ctx.getRest().isEmpty()) {
+            int seat = ctx.getRest().remove(0);
+            Player target = g.playerAt(seat);
+            if (target == null || !target.isAlive()) continue;
+            doGuoheOne(g, p, seat, true, ctx.getCard());
+            return;
+        }
+        g.setShunshouCtx(null);
     }
 
     /** 选牌结算：cardId = -1 表示从手牌随机拿一张，否则取指定的装备 / 判定牌 */
@@ -2433,6 +2616,7 @@ final class PlayEngine {
             return;
         }
         boolean steal = pd.getNeed() == 1;
+        boolean juzhan = pd.getPrompt() != null && pd.getPrompt().startsWith("【拒战】");
         Card taken;
         boolean fromHand = cardId == -1;
         if (fromHand) {
@@ -2446,12 +2630,22 @@ final class PlayEngine {
         g.setPending(null);
         if (taken == null) {
             g.log("但对方没有可拿的牌");
-            g.touch();
+            if (juzhan) {
+                YanYanSkills.finishYinPick(g, p, pd);
+            } else {
+                g.touch();
+            }
             return;
         }
         String action = pd.getPrompt() != null && pd.getPrompt().startsWith("【挑衅】")
                 ? "挑衅" : "过河拆桥";
         settleGuohe(g, p, target, taken, steal, fromHand, action);
+        if (juzhan) {
+            YanYanSkills.finishYinPick(g, p, pd);
+            return;
+        }
+        nextShunshou(g);
+        ShiDengAiSkills.finishJixiIfDone(g);
         g.touch();
     }
 
@@ -2521,6 +2715,9 @@ final class PlayEngine {
     static void doJuedou(Game g, Player p, Card card, List<Integer> targets) {
         Player target = g.playerAt(targets.get(0));
         if (target == null || !target.isAlive()) return;
+        // 孙策【激昂】：使用 / 成为【决斗】目标后摸 1 张
+        if (p.hasSkill(Skill.JIANG)) SunCeSkills.jiangOnUse(g, p);
+        if (target.hasSkill(Skill.JIANG)) SunCeSkills.jiangOnTarget(g, target, "【决斗】");
         List<Integer> shaIds = respOptions(g, target, CardType.SHA);
         Pending pd = new Pending();
         pd.setType(Pending.Type.JUEDOU);
@@ -2540,14 +2737,14 @@ final class PlayEngine {
     }
 
     static void doGroupSha(Game g, Player p, Card card) {
-        List<Integer> queue = otherAliveSeats(g, p.getSeat());
+        List<Integer> queue = YanYanSkills.filterBlocked(g, p, otherAliveSeats(g, p.getSeat()));
         if (queue.isEmpty()) return;
         SkillEngine.startQueue(g, Pending.Type.SHA_RESP, queue, p.getSeat(), card,
                 "南蛮入侵：请出【杀】或受到 1 点伤害");
     }
 
     static void doGroupShan(Game g, Player p, Card card) {
-        List<Integer> queue = otherAliveSeats(g, p.getSeat());
+        List<Integer> queue = YanYanSkills.filterBlocked(g, p, otherAliveSeats(g, p.getSeat()));
         if (queue.isEmpty()) return;
         SkillEngine.startQueue(g, Pending.Type.SHAN_RESP, queue, p.getSeat(), card,
                 "万箭齐发：请出【闪】或受到 1 点伤害");

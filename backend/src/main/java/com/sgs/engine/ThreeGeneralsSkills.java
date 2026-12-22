@@ -48,7 +48,7 @@ final class ThreeGeneralsSkills {
         if (p.getRole() != Role.LORD) return 0;
         long qun = g.getPlayers().stream()
                 .filter(x -> x != null && x.isAlive() && x.getSeat() != p.getSeat())
-                .filter(x -> "群".equals(GeneralInfo.kingdomOf(x.getGeneral())))
+                .filter(x -> "群".equals(GeneralInfo.kingdomOf(x)))
                 .count();
         return 2 * (int) qun;
     }
@@ -247,7 +247,7 @@ final class ThreeGeneralsSkills {
     /** 颂威：其他魏势力角色的黑色判定牌生效后入队 */
     static void queueSongwei(Game g, Player judge) {
         if (g == null || judge == null) return;
-        if (!"魏".equals(GeneralInfo.kingdomOf(judge.getGeneral()))) return;
+        if (!"魏".equals(GeneralInfo.kingdomOf(judge))) return;
         Player lord = lordWith(g, Skill.SONGWEI);
         if (lord == null || lord.getSeat() == judge.getSeat()) return;
         g.getSongweiQueue().add(judge.getSeat());
